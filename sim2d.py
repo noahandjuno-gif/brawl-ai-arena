@@ -781,8 +781,6 @@ def activate_gadget(state, uid, u, aim, alive, hits, tick):
         u["shield_until"] = max(u.get("shield_until", 0), tick + 6)
     elif gtype == "shield":
         u["shield_until"] = max(u.get("shield_until", 0), tick + 12)
-        # Gadget Buffy: instant +10% max HP recovery
-        u["hp"] = min(max_hp, u["hp"] + round(max_hp * 0.10))
     elif gtype == "heal":
         u["hp"] = min(max_hp, u["hp"] + round(max_hp * 0.22))
         for oid, ally in alive.items():
@@ -1427,8 +1425,9 @@ def combat_tick(state,actions):
         # Hank/Angelo cannot naturally heal while charging a shot
         if u.get("pending_shot") is not None and u["hero"] in CHARGE_HEROES:
             u["last_combat_tick"]=tick
-        # Natural out-of-combat health regeneration (after 3.0s, +13% max HP per second; blocked inside Charlie cocoon)
-        if u.get("cocoon_hp",0)<=0 and tick-u.get("last_combat_tick",0)>=REGEN_DELAY_TICKS and tick%5==0:
+        # Natural out-of-combat health regeneration: strictly 3.0s (15 ticks) after last combat, then +13% max HP every 1.0s (5 ticks)
+        delta_combat=tick-u.get("last_combat_tick",0)
+        if u.get("cocoon_hp",0)<=0 and delta_combat>=REGEN_DELAY_TICKS and (delta_combat-REGEN_DELAY_TICKS)%5==0:
             mhp=roster_stats(u["hero"])[0]
             if u["hp"]<mhp:
                 u["hp"]=min(mhp,u["hp"]+round(mhp*.13))
@@ -1866,7 +1865,9 @@ def combat_tick(state,actions):
                     owner["hp"]=min(ohp,owner["hp"]+round(damage*ratio))
                 if hero_sp(owner["hero"])=="heal_passive":
                     ohp=roster_stats(owner["hero"])[0]
-                    owner["hp"]=min(ohp,owner["hp"]+560)
+                    # Scale per-pellet heal proportionally so multi-pellet shots (e.g. Leon 4 darts) don't over-heal!
+                    h_gain=round(300*min(1.0,b.get("charge_gain",26)/26.0))
+                    owner["hp"]=min(ohp,owner["hp"]+h_gain)
                 if hero_sp(owner["hero"])=="slow_control":
                     t_unit["slow_until"]=max(t_unit.get("slow_until",0),tick+6)
                     hits[target]=hits.get(target,0)+180
