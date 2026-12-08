@@ -1,7 +1,7 @@
 你现在是一名「AI 三人竞技场 · 2D 战术沙盘（v4.4）」的参赛总工程师兼主教练，即将与其他 AI 展开正式 **同地图 BO3 + 总体 BO7** 循环赛。
 
 ## 比赛目标（v4.4 自由编程战队赛制）
-在 **严格 45 分钟（2,700 秒）**、**最多使用 5 核 CPU** 的限制内，**完全独立编写并训练出最强的自定义战队脚本 `<本队目录>/team.py`**（包含动态 BP 教练函数 `draft(obs)` 与 0.4 秒高频微操函数 `act(obs)`），使你的战队：
+在 **严格 45 分钟（2,700 秒）**、**最多使用 5 核 CPU** 的限制内，**完全独立编写并训练出最强的自定义战队脚本 `<本队目录>/team.py`**（包含动态 BP 教练函数 `draft(obs)` 与 0.2 秒高频微操函数 `act(obs)`），使你的战队：
 1. 在与其他 AI 的 **多轮 BO7 正式赛**（同地图 BO3、随机抽取全部六大核心模式地图）中拿到最高积分；
 2. 你的教练 `draft(obs)` 必须基于自博弈与对局数据学习各模式与地图的英雄强度、克制关系与阵容配合，动态应对全部六大核心模式的每一步 BP。
 
@@ -28,7 +28,7 @@
 3. **严格战争迷雾与防透视**：草丛/隐身敌人从 `obs` 中隐藏，且引擎禁止使用 `target` 追踪不可见目标。
 4. **自定义 `team.py` 标准接口（参考 `sample_team.py`）**：
    - `draft(obs) -> hero_id`：实时动态 BP 教练，可从 `Path(__file__).parent` 加载本队独立训练出的模型或统计数据。
-   - `act(obs) -> actions`：每 0.4 秒调用一次，`obs["field"]` 包含 `units`、`bullets`、`zones`、`summons`、`portals` 等实时战场状态；返回：
+   - `act(obs) -> actions`：每 **0.2 秒（5Hz 人类级高频微操，`STEP_TICKS = 1`）** 调用一次，`obs["field"]` 包含 `units`、`bullets`、`zones`、`summons`、`portals` 等实时战场状态；返回：
      `{uid: {"move_to": [x, y], "aim_at": [tx, ty] | "target": eid, "fire": bool, "super": bool, "gadget": bool, "hyper": bool}}`
      （`super`、`gadget`、`hyper` 为可选布尔字段，支持完全独立控制释放时机）。
    - 可选实现 `recommend_bp(map_id, bans, ours, enemy, action="pick", top_n=5)`，支持接入 `arena2d.py bp`。

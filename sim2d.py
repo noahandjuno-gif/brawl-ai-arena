@@ -12,8 +12,8 @@ PROTOCOL = 2
 VIEWER = "2D观赛.html"
 DEFAULT_MAP = "hard-rock-mine"
 WIDTH, HEIGHT = 33, 21
-DT, STEP_TICKS = .2, 2
-TICK_LIMIT, LIMIT, GOAL = 450, 225, 24
+DT, STEP_TICKS = .2, 1
+TICK_LIMIT, LIMIT, GOAL = 450, 450, 24
 GEM_GOAL, GEM_SPAWN_TICKS, GEM_SECOND_TICK, GEM_COUNTDOWN_TICKS, GEM_LIMIT = 10, 35, 20, 75, 1050
 GEM_MAX_TOTAL, GEM_GROUND_CAP = 29, 10
 BUSH_REVEAL_DIST, STEALTH_REVEAL_DIST, REVEAL_TICKS = 2.0, 4.0, 6
@@ -700,14 +700,34 @@ def settle_ball(state,alive):
     if bs["carrier"] and bs["carrier"] not in alive:
         bs["carrier"]=None
     if bs["carrier"] is None:
-        # Advance loose ball
-        nx=max(RADIUS,min(WIDTH-RADIUS,bs["pos"][0]+bs["vec"][0]*DT))
-        ny=max(RADIUS,min(HEIGHT-RADIUS,bs["pos"][1]+bs["vec"][1]*DT))
-        if wall_entry(state,bs["pos"],[nx,ny])<=1:
-            bs["vec"]=[bs["vec"][0]*-.5,bs["vec"][1]*-.5]
-        else:
-            bs["pos"]=[round(nx,3),round(ny,3)]
-            bs["vec"]=[bs["vec"][0]*.84,bs["vec"][1]*.84]
+        # Advance loose ball with real wall collision (margin=0.28) and normal-vector bounce
+        b_rad = 0.28
+        cur = bs["pos"][:]
+        vx, vy = bs["vec"]
+        rem_t = DT
+        for _ in range(2):
+            if abs(vx) < 0.05 and abs(vy) < 0.05 or rem_t <= 1e-4:
+                break
+            nxt = [max(b_rad, min(WIDTH - b_rad, cur[0] + vx * rem_t)),
+                   max(b_rad, min(HEIGHT - b_rad, cur[1] + vy * rem_t))]
+            wt = wall_entry(state, cur, nxt, margin=b_rad, walk=False)
+            if wt <= 1.0:
+                hit_t = max(0.0, wt - 0.02)
+                cur = [cur[0] + (nxt[0] - cur[0]) * hit_t, cur[1] + (nxt[1] - cur[1]) * hit_t]
+                # Determine wall normal (X-face vs Y-face) for authentic bounce
+                hit_x = wall_entry(state, cur, [cur[0] + (0.35 if vx >= 0 else -0.35), cur[1]], margin=b_rad, walk=False) <= 1.0
+                if hit_x:
+                    vx = -vx * 0.70
+                    vy = vy * 0.85
+                else:
+                    vy = -vy * 0.70
+                    vx = vx * 0.85
+                rem_t *= (1.0 - wt)
+            else:
+                cur = nxt
+                break
+        bs["pos"] = [round(cur[0], 3), round(cur[1], 3)]
+        bs["vec"] = [round(vx * 0.84, 3), round(vy * 0.84, 3)]
         nearby=sorted((distance(u["pos"],bs["pos"]),uid) for uid,u in alive.items()
                       if distance(u["pos"],bs["pos"])<=.85 and not (uid==bs.get("kick_ignore") and state["tick"]<bs.get("kick_until",0)))
         if nearby:
