@@ -626,6 +626,15 @@ def serve(args):
                         return
                 self.answer(404,{"error":"地图图片不存在。"})
                 return
+            if self.path.startswith("/avatars/") and self.path.endswith(".png"):
+                name=self.path[9:]
+                if name[:-4].isalnum():
+                    img_path=Path(__file__).with_name("avatars")/name
+                    if img_path.is_file():
+                        self.answer(200,img_path.read_bytes(),"image/png")
+                        return
+                self.answer(404,{"error":"英雄头像不存在。"})
+                return
             if self.path=="/rules":
                 self.answer(200,rules_data())
                 return
