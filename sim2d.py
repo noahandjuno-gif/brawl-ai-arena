@@ -968,8 +968,9 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
             state.setdefault("portals",[]).append({
                 "a":[round(start_pos[0],2),round(start_pos[1],2)],
                 "b":[round(dest_pos[0],2),round(dest_pos[1],2)],
-                "side":side,"owner":uid,"until":999999,
+                "side":side,"owner":uid,"until":999999,"cd_until":tick+12,"locked":[uid],
             })
+            u["portal_cd"]=tick+12
         return
     if u["hero"] in ("cordelius","charlie"):
         # Cordelius Shadow Realm / Charlie Cocoon projectile super
@@ -1412,15 +1413,28 @@ def combat_tick(state,actions):
         u["pos"]=[round(c,3) for c in next_pos]
 
     separate_units(state,alive)
-    # Process Gray bidirectional portals (allies ONLY, persistent until recast or round reset)
+    # Process Gray bidirectional portals (allies ONLY, portal built-in CD + must leave & re-step to trigger)
     active_portals=[pt for pt in state.get("portals",[]) if pt["until"]>tick]
     for pt in active_portals:
+        locked=set(pt.get("locked",()))
         for uid,u in alive.items():
-            if uid[0]!=pt["side"] or u.get("cocoon_hp",0)>0 or tick<u.get("portal_cd",0): continue
-            if distance(u["pos"],pt["a"])<=0.9:
-                u["pos"]=list(pt["b"]); u["portal_cd"]=tick+12
-            elif distance(u["pos"],pt["b"])<=0.9:
-                u["pos"]=list(pt["a"]); u["portal_cd"]=tick+12
+            if uid[0]!=pt["side"] or u.get("cocoon_hp",0)>0: continue
+            on_a=distance(u["pos"],pt["a"])<=0.9
+            on_b=distance(u["pos"],pt["b"])<=0.9
+            if not on_a and not on_b:
+                locked.discard(uid)
+                continue
+            # Must step off and re-enter after teleport, and wait for portal built-in CD
+            if uid in locked or tick<pt.get("cd_until",0) or tick<u.get("portal_cd",0):
+                continue
+            if on_a:
+                u["pos"]=list(pt["b"])
+            else:
+                u["pos"]=list(pt["a"])
+            pt["cd_until"]=tick+12  # 2.4s built-in portal CD
+            u["portal_cd"]=tick+12
+            locked.add(uid)
+        pt["locked"]=sorted(locked)
     state["portals"]=active_portals
     hits={}
     # Settle active Ground Zones (damage, slow_damage, heal_damage, heal, stealth, damage_buff)
