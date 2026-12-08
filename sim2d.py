@@ -307,8 +307,6 @@ def hero_gadget(hero):
 
 
 def add_charge(u, gain):
-    if "super_charge" in u.get("gears", ()):
-        gain *= 1.10  # Authentic Super Charge Gear (+10%)
     u["super"] = min(100, round(u.get("super", 0) + gain, 2))
     u["hyper"] = min(100, round(u.get("hyper", 0) + gain * 0.42, 2))
 
@@ -382,8 +380,6 @@ def reload_ticks(hero, gears=()):
     rel=tuning[0] if tuning else ROSTER[hero]["stats"]["reload"]
     if hero_sp(hero)=="reload_passive":
         rel*=0.88
-    if "reload" in gears:
-        rel*=0.85  # Authentic Reload Speed Gear (+15%)
     return max(3,math.ceil(rel/DT))
 
 
@@ -1625,8 +1621,7 @@ def combat_tick(state,actions):
             if dist_t<=sm["range"] and tick>=sm["next_atk"]:
                 sm["next_atk"]=tick+sm["cd"]
                 owner_u=state["units"].get(sm.get("owner"))
-                pet_mult=1.25 if (owner_u and "pet_power" in owner_u.get("gears",())) else 1.0  # Authentic Pet Power Gear (+25%)
-                pet_dmg=round(sm["dmg"]*pet_mult)
+                pet_dmg=sm["dmg"]
                 if sm["kind"]=="tick_head":
                     # Tick Head suicide AoE explosion + wall break!
                     break_terrain(state,sm["pos"],2.0)

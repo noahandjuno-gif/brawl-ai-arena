@@ -23380,7 +23380,7 @@
       },
       "default_gears": [
         "shield",
-        "pet_power"
+        "damage"
       ],
       "available_gears": [
         "damage",
@@ -23388,8 +23388,7 @@
         "speed",
         "health",
         "vision",
-        "gadget_cd",
-        "pet_power"
+        "gadget_cd"
       ]
     },
     "elprimo": {
@@ -24332,7 +24331,7 @@
       },
       "default_gears": [
         "damage",
-        "super_charge"
+        "shield"
       ],
       "available_gears": [
         "damage",
@@ -24340,8 +24339,7 @@
         "speed",
         "health",
         "vision",
-        "gadget_cd",
-        "super_charge"
+        "gadget_cd"
       ]
     },
     "pearl": {
@@ -24851,7 +24849,7 @@
       },
       "default_gears": [
         "shield",
-        "reload"
+        "damage"
       ],
       "available_gears": [
         "damage",
@@ -24859,8 +24857,7 @@
         "speed",
         "health",
         "vision",
-        "gadget_cd",
-        "reload"
+        "gadget_cd"
       ]
     },
     "lily": {
@@ -25984,8 +25981,8 @@
         "cooldown": 15.0
       },
       "default_gears": [
-        "super_charge",
-        "damage"
+        "damage",
+        "shield"
       ],
       "available_gears": [
         "damage",
@@ -25993,8 +25990,7 @@
         "speed",
         "health",
         "vision",
-        "gadget_cd",
-        "super_charge"
+        "gadget_cd"
       ]
     },
     "meeple": {
@@ -26838,8 +26834,8 @@
         "cooldown": 15.0
       },
       "default_gears": [
-        "reload",
-        "shield"
+        "shield",
+        "damage"
       ],
       "available_gears": [
         "damage",
@@ -26847,8 +26843,7 @@
         "speed",
         "health",
         "vision",
-        "gadget_cd",
-        "reload"
+        "gadget_cd"
       ]
     },
     "larrylawrie": {
@@ -27006,8 +27001,8 @@
         "cooldown": 15.0
       },
       "default_gears": [
-        "reload",
-        "health"
+        "health",
+        "damage"
       ],
       "available_gears": [
         "damage",
@@ -27015,8 +27010,7 @@
         "speed",
         "health",
         "vision",
-        "gadget_cd",
-        "reload"
+        "gadget_cd"
       ]
     },
     "trunk": {

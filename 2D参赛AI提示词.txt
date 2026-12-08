@@ -28,7 +28,7 @@
 3. **严格战争迷雾与防透视**：草丛/隐身敌人从 `obs` 中隐藏，且引擎禁止使用 `target` 追踪不可见目标。
 4. **自定义 `team.py` 标准接口（参考 `sample_team.py`）**：
    - `draft(obs) -> hero_id`：实时动态 BP 教练，可从 `Path(__file__).parent` 加载本队独立训练出的模型或统计数据。
-   - `choose_loadout(obs) -> {uid: {"gears": [g1, g2]}}`（可选）：BP 完成后、开战前由教练根据地图与双方阵容自主决定每位选手装配哪 2 件合法强化装备（`ROSTER[hero]["available_gears"]`，如 `damage`/`shield`/`speed`/`health`/`vision`/`gadget_cd`/`reload`/`super_charge`/`pet_power`；不实现则使用官方推荐默认配装）。
+   - `choose_loadout(obs) -> {uid: {"gears": [g1, g2]}}`（可选）：BP 完成后、开战前由教练根据地图与双方阵容自主决定每位选手装配哪 2 件通用强化装备（`damage`/`shield`/`speed`/`health`/`vision`/`gadget_cd`；不实现则使用官方推荐默认配装）。
    - `act(obs) -> actions`：每 **0.2 秒（5Hz 人类级高频微操，`STEP_TICKS = 1`）** 调用一次，`obs["field"]` 包含 `units`、`bullets`、`zones`、`summons`、`portals` 等实时战场状态；返回：
      `{uid: {"move_to": [x, y], "aim_at": [tx, ty] | "target": eid, "fire": bool, "super": bool, "gadget": bool, "hyper": bool}}`
      （`super`、`gadget`、`hyper` 为可选布尔字段，支持完全独立控制释放时机）。
