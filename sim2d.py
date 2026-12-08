@@ -298,15 +298,17 @@ def max_ammo(hero):
 
 
 def hero_sp(hero):
-    return ROSTER[hero].get("star_power", {}).get("type", "damage_aura")
+    return ROSTER[hero].get("star_power", {}).get("type", "damage_passive")
 
 
 def hero_gadget(hero):
     g = ROSTER[hero].get("gadget", {})
-    return g.get("type", "boost"), float(g.get("cooldown", 14.0))
+    return g.get("type", "tactical_boost"), float(g.get("cooldown", 15.0))
 
 
 def add_charge(u, gain):
+    if "super_charge" in u.get("gears", ()):
+        gain *= 1.10  # Authentic Super Charge Gear (+10%)
     u["super"] = min(100, round(u.get("super", 0) + gain, 2))
     u["hyper"] = min(100, round(u.get("hyper", 0) + gain * 0.42, 2))
 
@@ -331,7 +333,9 @@ def hero_super(hero):
 
 
 def init_unit(uid, name, mode, state=None):
+    gears = list(ROSTER[name].get("default_gears", ["damage", "shield"]))
     u = {"hero": name, "pos": spawn(uid, state), "vel": [0.0, 0.0], "hp": roster_stats(name)[0],
+         "gears": gears, "gear_shield": 900 if "shield" in gears else 0, "band_aid_cd": 0,
          "ammo": max_ammo(name), "reload_tick": 0, "next_fire": 0, "revive": None,
          "super": 100 if "start_charged" in hero_mechs(name) else 0,
          "hyper": 0, "hyper_until": 0, "gadget_cd": 0, "boost_until": 0, "bea_charged": False,
@@ -350,11 +354,36 @@ def init_unit(uid, name, mode, state=None):
     return u
 
 
-def reload_ticks(hero):
+def apply_loadout(state, side, loadout_map):
+    """Allow a team's coach to customize each unit's 2 Gears after draft before battle starts."""
+    if not isinstance(loadout_map, dict):
+        return
+    for uid, cfg in loadout_map.items():
+        if uid not in state["units"] or uid[0] != side or not isinstance(cfg, dict):
+            continue
+        u = state["units"][uid]
+        avail = set(ROSTER[u["hero"]].get("available_gears", ["damage", "shield", "speed", "health", "vision", "gadget_cd"]))
+        raw_gears = cfg.get("gears")
+        if isinstance(raw_gears, list):
+            chosen = []
+            for g in raw_gears:
+                if isinstance(g, str) and g in avail and g not in chosen:
+                    chosen.append(g)
+                if len(chosen) == 2:
+                    break
+            if chosen:
+                u["gears"] = chosen
+                u["gear_shield"] = 900 if "shield" in chosen else 0
+                state.setdefault("loadouts", {})[uid] = {"gears": chosen}
+
+
+def reload_ticks(hero, gears=()):
     tuning=HERO_TUNING.get(hero)
     rel=tuning[0] if tuning else ROSTER[hero]["stats"]["reload"]
-    if hero_sp(hero)=="extra_ammo":
-        rel*=0.90  # Star Power + Star Buffy (+10% reload speed)
+    if hero_sp(hero)=="reload_passive":
+        rel*=0.88
+    if "reload" in gears:
+        rel*=0.85  # Authentic Reload Speed Gear (+15%)
     return max(3,math.ceil(rel/DT))
 
 
@@ -441,7 +470,7 @@ def is_detected(state,uid,observer_side):
     if inside_cover(state,u["pos"]):
         if u.get("reveal_until",0)>tick:
             return True
-        return any(distance(u["pos"],o["pos"])<=(BUSH_REVEAL_DIST+(1.0 if hero_sp(o["hero"])=="range_focus" else 0.0)) for o in observers)
+        return any(distance(u["pos"],o["pos"])<=(BUSH_REVEAL_DIST+(0.8 if hero_sp(o["hero"])=="range_passive" else 0.0)) for o in observers)
     return True
 
 
@@ -767,8 +796,8 @@ def activate_hyper(u, tick):
 
 def activate_gadget(state, uid, u, aim, alive, hits, tick):
     gtype, base_cd = hero_gadget(u["hero"])
-    # Gadget Buffy: -20% cooldown + secondary tactical effect
-    u["gadget_cd"] = tick + max(15, round(base_cd * 0.80 / DT))
+    cd_mult = 0.85 if "gadget_cd" in u.get("gears", ()) else 1.0  # Authentic Gadget Cooldown Gear (-15%)
+    u["gadget_cd"] = tick + max(15, round(base_cd * cd_mult / DT))
     u["last_combat_tick"] = tick
     max_hp = roster_stats(u["hero"])[0]
     side = uid[0]
@@ -777,44 +806,35 @@ def activate_gadget(state, uid, u, aim, alive, hits, tick):
         target_pos = [max(RADIUS, min(bound-RADIUS, c)) for c, bound in zip(target_pos, (WIDTH, HEIGHT))]
         if can_move(state, u["pos"], target_pos, u["hero"]):
             u["pos"] = [round(c, 3) for c in target_pos]
-        # Gadget Buffy: brief 1.2s shield after dash
-        u["shield_until"] = max(u.get("shield_until", 0), tick + 6)
     elif gtype == "shield":
-        u["shield_until"] = max(u.get("shield_until", 0), tick + 12)
+        u["shield_until"] = max(u.get("shield_until", 0), tick + 15)  # Authentic 3.0s shield (no fake heal!)
     elif gtype == "heal":
-        u["hp"] = min(max_hp, u["hp"] + round(max_hp * 0.22))
+        u["hp"] = min(max_hp, u["hp"] + round(max_hp * 0.20))
         for oid, ally in alive.items():
             if oid[0] == side and oid != uid and distance(u["pos"], ally["pos"]) <= 3.5:
                 ahp = roster_stats(ally["hero"])[0]
                 ally["hp"] = min(ahp, ally["hp"] + round(ahp * 0.12))
-        # Gadget Buffy: 2.0s speed/damage boost
-        u["boost_until"] = max(u.get("boost_until", 0), tick + 10)
     elif gtype == "cc":
         for eid, enemy in alive.items():
-            if eid[0] != side and distance(u["pos"], enemy["pos"]) <= 3.8:
+            if eid[0] != side and distance(u["pos"], enemy["pos"]) <= 3.6:
                 d = max(0.05, distance(u["pos"], enemy["pos"]))
-                push_to = [enemy["pos"][0] + (enemy["pos"][0]-u["pos"][0])/d * 2.0,
-                           enemy["pos"][1] + (enemy["pos"][1]-u["pos"][1])/d * 2.0]
+                push_to = [enemy["pos"][0] + (enemy["pos"][0]-u["pos"][0])/d * 1.6,
+                           enemy["pos"][1] + (enemy["pos"][1]-u["pos"][1])/d * 1.6]
                 push_to = [max(RADIUS, min(bound-RADIUS, c)) for c, bound in zip(push_to, (WIDTH, HEIGHT))]
                 if can_move(state, enemy["pos"], push_to, enemy["hero"]):
                     enemy["pos"] = [round(c, 3) for c in push_to]
                 enemy["slow_until"] = max(enemy.get("slow_until", 0), tick + 10)
-                # Gadget Buffy: +1000 shockwave damage
-                hits[eid] = hits.get(eid, 0) + 1000
-    elif gtype == "boost":
+    elif gtype == "reload_boost":
         u["ammo"] = min(max_ammo(u["hero"]), u["ammo"] + 2)
-        # 2.4s damage + speed boost (Gadget Buffy adds speed)
+    elif gtype == "tactical_boost":
+        # Authentic offensive/range utility gadget (e.g. Shelly Clay Pigeons: 2.4s +15% dmg & +1.0 range)
         u["boost_until"] = max(u.get("boost_until", 0), tick + 12)
     elif gtype == "wallbreak":
         center = advance(u["pos"], aim or u["pos"], min(5.5, distance(u["pos"], aim or u["pos"])))
-        break_terrain(state, center, 2.8)
+        break_terrain(state, center, 2.5)
         for eid, enemy in alive.items():
-            if eid[0] != side:
-                if distance(center, enemy["pos"]) <= 3.0:
-                    hits[eid] = hits.get(eid, 0) + 1200
-                # Gadget Buffy: 5.0-tile bush scout reveal for 3.0s
-                if distance(center, enemy["pos"]) <= 5.0:
-                    enemy["reveal_until"] = max(enemy.get("reveal_until", 0), tick + 15)
+            if eid[0] != side and distance(center, enemy["pos"]) <= 2.8:
+                hits[eid] = hits.get(eid, 0) + 1000
 
 
 def add_zone(state, pos, radius, side, kind, until, dps=0, owner=None):
@@ -1209,17 +1229,25 @@ def _spawn_shot(state, uid, u, aim, alive, bullets, tick, hits=None, full_ammo_s
         damage=4400
         u["bea_charged"]=False
         bea_super_shot=True
-    # Star Power + Star Buffy bonuses
-    if sp=="range_focus":
-        reach+=0.75
-    elif sp=="damage_aura":
-        damage=round(damage*1.125)
+    # Star Power authentic effects (from real build data, zero fake role defaults!)
+    if sp=="range_passive":
+        reach+=0.60
+    elif sp=="damage_passive":
+        damage=round(damage*1.10)
+    elif sp=="attack_heal":
+        # Barley Medical Use: heals 480 HP per attack cast
+        mhp_u=roster_stats(u["hero"])[0]
+        u["hp"]=min(mhp_u,u["hp"]+480)
+    # Damage Gear: +15% damage when below 50% HP
+    if "damage" in u.get("gears",()) and u["hp"]<roster_stats(u["hero"])[0]*0.50:
+        damage=round(damage*1.15)
     if u["hero"]=="surge" and u.get("surge_stage",0)>=2:
         reach+=2.0  # Surge Stage 2+ bonus range
     if u["hero"]=="my" and abs(u.get("vel",[0,0])[0])<0.05 and abs(u.get("vel",[0,0])[1])<0.05:
         reach+=2.0  # Mandy Focus bonus range when stationary
     if u.get("boost_until",0)>tick:
-        damage=round(damage*1.20)
+        damage=round(damage*1.15)
+        reach+=1.0  # Tactical boost gadget (e.g. Clay Pigeons)
     # 8-Bit damage_buff turret aura (+35% damage while inside friendly damage_buff zone)
     if any(z["kind"]=="damage_buff" and z["side"]==uid[0] and distance(u["pos"],z["pos"])<=z["r"] for z in state.get("zones",[])):
         damage=round(damage*1.35)
@@ -1401,6 +1429,7 @@ def combat_tick(state,actions):
     for uid,u in state["units"].items():
         if u["revive"] is not None and u["revive"]<=tick:
             u.update(hp=roster_stats(u["hero"])[0],pos=spawn(uid,state),vel=[0.0,0.0],ammo=max_ammo(u["hero"]),revive=None,
+                     gear_shield=900 if "shield" in u.get("gears",()) else 0,band_aid_cd=0,
                      shield_until=0,slow_until=0,stun_until=0,mute_until=0,speed_until=0,
                      poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
                      root_until=0,last_combat_tick=tick,pending_shot=None,
@@ -1425,12 +1454,20 @@ def combat_tick(state,actions):
         # Hank/Angelo cannot naturally heal while charging a shot
         if u.get("pending_shot") is not None and u["hero"] in CHARGE_HEROES:
             u["last_combat_tick"]=tick
-        # Natural out-of-combat health regeneration: strictly 3.0s (15 ticks) after last combat, then +13% max HP every 1.0s (5 ticks)
+        # Leon Invisiheal Star Power: heals 1000 HP/s ONLY while invisible!
+        if hero_sp(u["hero"])=="stealth_heal" and u.get("stealth_until",0)>tick and tick%5==0:
+            mhp=roster_stats(u["hero"])[0]
+            u["hp"]=min(mhp,u["hp"]+1000)
+        # Natural out-of-combat health regeneration: strictly 3.0s (15 ticks) after last combat, then +13% max HP/s (+50% with Health Gear!)
         delta_combat=tick-u.get("last_combat_tick",0)
         if u.get("cocoon_hp",0)<=0 and delta_combat>=REGEN_DELAY_TICKS and (delta_combat-REGEN_DELAY_TICKS)%5==0:
             mhp=roster_stats(u["hero"])[0]
             if u["hp"]<mhp:
-                u["hp"]=min(mhp,u["hp"]+round(mhp*.13))
+                regen_pct=0.195 if "health" in u.get("gears",()) else 0.13
+                u["hp"]=min(mhp,u["hp"]+round(mhp*regen_pct))
+            elif "shield" in u.get("gears",()) and u.get("gear_shield",0)<900:
+                # Shield Gear regenerates 90 shield/s at full HP out of combat
+                u["gear_shield"]=min(900,u.get("gear_shield",0)+90)
         # Expire Charlie cocoon if timer elapsed
         if u.get("cocoon_hp",0)>0 and tick>=u.get("cocoon_until",0):
             u["cocoon_hp"]=0
@@ -1458,8 +1495,10 @@ def combat_tick(state,actions):
             continue
         origin=u["pos"]
         spd_mult=(.72 if u.get("slow_until",0)>tick else 1.0)
-        if hero_sp(u["hero"])=="speed_boost": spd_mult*=1.125
-        if u.get("boost_until",0)>tick: spd_mult*=1.15
+        sp_t=hero_sp(u["hero"])
+        if sp_t=="speed_passive": spd_mult*=1.13
+        elif sp_t=="stealth_speed" and u.get("stealth_until",0)>tick: spd_mult*=1.30  # Leon Smoke Trails ONLY while invisible!
+        if "speed" in u.get("gears",()) and inside_cover(state,u["pos"]): spd_mult*=1.15  # Authentic Speed Gear in bushes!
         if u.get("speed_until",0)>tick: spd_mult*=1.30
         if u["hero"]=="surge" and u.get("surge_stage",0)>=1: spd_mult*=1.20
         if u["hero"]=="cordelius" and in_realm(u,tick): spd_mult*=1.20
@@ -1585,28 +1624,35 @@ def combat_tick(state,actions):
                 dist_t=distance(sm["pos"],target_pt)
             if dist_t<=sm["range"] and tick>=sm["next_atk"]:
                 sm["next_atk"]=tick+sm["cd"]
+                owner_u=state["units"].get(sm.get("owner"))
+                pet_mult=1.25 if (owner_u and "pet_power" in owner_u.get("gears",())) else 1.0  # Authentic Pet Power Gear (+25%)
+                pet_dmg=round(sm["dmg"]*pet_mult)
                 if sm["kind"]=="tick_head":
                     # Tick Head suicide AoE explosion + wall break!
                     break_terrain(state,sm["pos"],2.0)
                     for eid,enemy in alive.items():
                         if eid[0]!=sside and distance(sm["pos"],enemy["pos"])<=2.4:
-                            hits[eid]=hits.get(eid,0)+sm["dmg"]
+                            hits[eid]=hits.get(eid,0)+pet_dmg
                     if state["mode"]=="heist":
                         esafe=state["heist_state"]["safes"][other(sside)]
                         if distance(sm["pos"],esafe["pos"])<=2.6:
-                            damage_safe(state,other(sside),sm["dmg"],tick)
+                            damage_safe(state,other(sside),pet_dmg,tick)
                     sm["hp"]=0
                 elif sm["kind"] in ("bear","hatchling"):
                     if target_eid:
-                        hits[target_eid]=hits.get(target_eid,0)+sm["dmg"]
+                        hits[target_eid]=hits.get(target_eid,0)+pet_dmg
+                        # Nita Bear With Me: bear hit heals Nita 800 HP
+                        if sm["kind"]=="bear" and owner_u and owner_u["hp"]>0 and hero_sp(owner_u["hero"])=="pet_lifesteal":
+                            omhp=roster_stats(owner_u["hero"])[0]
+                            owner_u["hp"]=min(omhp,owner_u["hp"]+800)
                     elif state["mode"]=="heist":
-                        damage_safe(state,other(sside),sm["dmg"],tick)
+                        damage_safe(state,other(sside),pet_dmg,tick)
                 else:
                     d=max(.03,dist_t)
                     vec=[(target_pt[i]-sm["pos"][i])/d for i in range(2)]
                     bullets.append({"pos":sm["pos"][:],"origin":sm["pos"][:],"vec":vec,"left":min(sm["range"],dist_t+.5),
                                     "reach":sm["range"],"speed":14.0 if sm["kind"]=="turret" else 8.0,
-                                    "damage":sm["dmg"],"side":sside,"owner":sm["owner"],"hero":sm["kind"],
+                                    "damage":pet_dmg,"side":sside,"owner":sm["owner"],"hero":sm["kind"],
                                     "over_wall":sm["over_wall"],"pierce":False,"bounces":0,"hit":[],
                                     "is_super":True,"hyper":False,"aoe_r":1.4 if sm["kind"]=="mortar" else 0.0})
     state["summons"]=active_summons
@@ -1642,7 +1688,7 @@ def combat_tick(state,actions):
         cap_ammo=max_ammo(u["hero"])
         if u.get("cocoon_hp",0)<=0 and u["ammo"]<cap_ammo and u["reload_tick"]<=tick:
             u["ammo"]+=1
-            u["reload_tick"]=tick+reload_ticks(u["hero"])
+            u["reload_tick"]=tick+reload_ticks(u["hero"], u.get("gears",()))
         # Release any windup/charged pending shot whose timer has elapsed
         ps=u.get("pending_shot")
         if ps is not None and tick>=ps["fire_tick"]:
@@ -1679,7 +1725,7 @@ def combat_tick(state,actions):
                     state["ball_state"]["kick_until"]=tick+3
                 elif u["ammo"]>=1 and tick>=u["next_fire"]:
                     # Normal kick: consumes 1 ammo!
-                    if u["ammo"]==cap_ammo: u["reload_tick"]=tick+reload_ticks(u["hero"])
+                    if u["ammo"]==cap_ammo: u["reload_tick"]=tick+reload_ticks(u["hero"], u.get("gears",()))
                     u["ammo"]-=1
                     u["next_fire"]=tick+3
                     u["last_combat_tick"]=tick
@@ -1719,7 +1765,7 @@ def combat_tick(state,actions):
         max_hp,_,_,_,_,interval=roster_stats(u["hero"])
         wt,should_root=hero_windup(u["hero"],u["hp"],max_hp)
         was_full=(u["ammo"]==cap_ammo)
-        if was_full: u["reload_tick"]=tick+reload_ticks(u["hero"])
+        if was_full: u["reload_tick"]=tick+reload_ticks(u["hero"], u.get("gears",()))
         u["ammo"]-=1
         u["next_fire"]=tick+max(wt+1,math.ceil(interval/DT))
         if wt>0:
@@ -1831,13 +1877,16 @@ def combat_tick(state,actions):
                 dmg*=.55
             if t_unit.get("hyper_until",0)>tick:
                 dmg*=.80
-            # Star Power + Star Buffy passive shield (low HP <55% or moving)
-            if hero_sp(t_unit["hero"])=="shield_passive":
+            # Authentic low-HP shield Star Power (e.g. Bull Tough Guy <40% HP -> 30% DR)
+            if hero_sp(t_unit["hero"])=="low_hp_shield":
                 tmhp=roster_stats(t_unit["hero"])[0]
-                if t_unit["hp"]<tmhp*.55 or abs(t_unit.get("vel",[0,0])[0])+abs(t_unit.get("vel",[0,0])[1])>0.2:
-                    dmg*=.81
+                if t_unit["hp"]<tmhp*.40:
+                    dmg*=.70
             damage=round(dmg)+rt_pop+rey_pop
             hits[target]=hits.get(target,0)+damage
+            # Vision Gear: reveals damaged enemy in bushes for 2.0s (10 ticks)!
+            if owner and "vision" in owner.get("gears",()):
+                t_unit["reveal_until"]=max(t_unit.get("reveal_until",0),tick+10)
             # Apply new marks from this hit (R-T basic, Belle/Vince/Cosmo supers)
             if b.get("hero")=="rt" and not b.get("is_super") and rt_pop==0:
                 t_marks["rt"]={"by":b.get("owner"),"until":tick+25}
@@ -1863,14 +1912,13 @@ def combat_tick(state,actions):
                     ohp=roster_stats(owner["hero"])[0]
                     ratio=b.get("lifesteal_ratio",0.25)
                     owner["hp"]=min(ohp,owner["hp"]+round(damage*ratio))
-                if hero_sp(owner["hero"])=="heal_passive":
-                    ohp=roster_stats(owner["hero"])[0]
-                    # Scale per-pellet heal proportionally so multi-pellet shots (e.g. Leon 4 darts) don't over-heal!
-                    h_gain=round(300*min(1.0,b.get("charge_gain",26)/26.0))
-                    owner["hp"]=min(ohp,owner["hp"]+h_gain)
-                if hero_sp(owner["hero"])=="slow_control":
-                    t_unit["slow_until"]=max(t_unit.get("slow_until",0),tick+6)
-                    hits[target]=hits.get(target,0)+180
+                if hero_sp(owner["hero"])=="slow_on_hit":
+                    t_unit["slow_until"]=max(t_unit.get("slow_until",0),tick+5)
+                if hero_sp(owner["hero"])=="pet_lifesteal":
+                    # Nita Bear With Me: Nita hit heals active bear 800 HP
+                    for sm in state.get("summons",[]):
+                        if sm.get("owner")==b.get("owner") and sm["hp"]>0:
+                            sm["hp"]=min(sm["max_hp"],sm["hp"]+800)
             # Apply super CC (Otis mute, Gene pull, Gale knockback), Cordelius Shadow Realm, Charlie Cocoon, Shelly slow, Lou freeze, Jessie bounce, Penny splash
             if b.get("super_slow",0)>0:
                 t_unit["slow_until"]=max(t_unit.get("slow_until",0),tick+b["super_slow"])
@@ -1998,7 +2046,18 @@ def combat_tick(state,actions):
         u["last_combat_tick"]=tick
         if "tank_charge" in hero_mechs(u["hero"]):
             add_charge(u, min(25,damage/roster_stats(u["hero"])[0]*45))
+        # Shield Gear absorbs incoming damage before HP!
+        if u.get("gear_shield",0)>0:
+            absorbed=min(u["gear_shield"],damage)
+            u["gear_shield"]-=absorbed
+            damage-=absorbed
         u["hp"]=max(0,u["hp"]-damage)
+        # Shelly Band-Aid Star Power: heals 2000 HP when dropping below 40% HP (15s CD)
+        if u["hp"]>0 and hero_sp(u["hero"])=="band_aid" and tick>=u.get("band_aid_cd",0):
+            umhp=roster_stats(u["hero"])[0]
+            if u["hp"]<umhp*0.40:
+                u["hp"]=min(umhp,u["hp"]+2000)
+                u["band_aid_cd"]=tick+75
         if u["hp"]==0:
             # Doug hot-dog revive mark: 2.0s (10 ticks) delayed revive in place at 100% FULL HP!
             # Keeps gems/bounty & awards no kill, but drops Brawl Ball if carrying.

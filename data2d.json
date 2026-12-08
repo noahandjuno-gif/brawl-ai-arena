@@ -21536,21 +21536,28 @@
       "avatar": "avatars/edgar.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "铁拳",
-        "type": "heal_passive",
-        "desc": "普攻吸血与续航强化"
+        "name": "硬着陆",
+        "en": "Hard Landing",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "硬着陆护盾",
+        "name": "硬核保护",
+        "en": "Hardcore",
         "type": "shield",
-        "cooldown": 14.0,
-        "desc": "获得护盾硬刚，芭菲附带回血"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "colt": {
       "name": "柯尔特",
@@ -21583,20 +21590,27 @@
       "ammo_max": 3,
       "star_power": {
         "name": "大步流星",
-        "type": "speed_boost",
-        "desc": "常驻移速提升，便于走位拉枪"
+        "en": "Slick Boots",
+        "type": "speed_passive"
       },
       "gadget": {
-        "name": "银色子弹",
-        "type": "wallbreak",
-        "cooldown": 15.0,
-        "desc": "破墙穿透冲击波，芭菲附带探草显形"
+        "name": "快速装弹器",
+        "en": "Speedloader",
+        "type": "reload_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "thunderfrogs": {
       "name": "雷电蛙",
@@ -21637,21 +21651,28 @@
       },
       "ammo_max": 3,
       "star_power": {
-        "name": "震荡爆破",
-        "type": "slow_control",
-        "desc": "投掷命中附带减速与余伤"
+        "name": "越跳越强",
+        "en": "Leech Landing",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "震荡弹",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "击退减速近身威胁，芭菲附带伤害"
+        "name": "治愈电流",
+        "en": "Soothing Shock",
+        "type": "heal",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "brock": {
       "name": "布洛克",
@@ -21689,21 +21710,28 @@
       "avatar": "avatars/brock.png",
       "ammo_max": 4,
       "star_power": {
-        "name": "四号火箭",
-        "type": "extra_ammo",
-        "desc": "弹夹上限+1并提升装弹效率"
+        "name": "火箭狂潮",
+        "en": "More Rockets",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "火箭燃料",
-        "type": "wallbreak",
-        "cooldown": 15.0,
-        "desc": "高爆破墙火箭，芭菲附带探草显形"
+        "name": "火箭助推器",
+        "en": "Rocket Laces",
+        "type": "dash",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "mortis": {
       "name": "莫提斯",
@@ -21735,21 +21763,28 @@
       "avatar": "avatars/mortis.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "蛇形突袭",
-        "type": "heal_passive",
-        "desc": "收割与命中回复生命"
+        "name": "蝮蛇出洞",
+        "en": "Coiled Snake",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "连击转盘",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "装填与爆发强化，芭菲附带加速"
+        "name": "连击转轮",
+        "en": "Combo Spinner",
+        "type": "reload_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "my": {
       "name": "曼迪",
@@ -21781,21 +21816,28 @@
       "avatar": "avatars/my.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "专注狙击",
-        "type": "range_focus",
-        "desc": "静止与远程射程视野强化"
+        "name": "凝神远击",
+        "en": "In My Sights",
+        "type": "range_passive"
       },
       "gadget": {
-        "name": "战术撤步",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "拉开身位位移，芭菲附带护盾"
+        "name": "饼干碎屑",
+        "en": "Cookie Crumbs",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "griff": {
       "name": "格里夫",
@@ -21829,21 +21871,28 @@
       "avatar": "avatars/griff.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "触底反弹",
+        "en": "Business Resilience",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "破墙爆破",
-        "type": "wallbreak",
-        "cooldown": 15.0,
-        "desc": "破坏周边墙体并造成伤害，芭菲附带探草显形"
+        "name": "金币风暴",
+        "en": "Coin Shower",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "health"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "surge": {
       "name": "瑟奇",
@@ -21879,21 +21928,28 @@
       "avatar": "avatars/surge.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "冰镇美味",
+        "en": "Serve Ice Cold",
+        "type": "slow_on_hit"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "能量盾",
+        "en": "Power Shield",
+        "type": "shield",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "starrnova": {
       "name": "丝塔诺娃",
@@ -21925,21 +21981,28 @@
       "avatar": "avatars/starrnova.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "神力暴涨",
+        "en": "Power Level Maximum",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "失重领域",
+        "en": "Floaty Time",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "rico": {
       "name": "瑞科",
@@ -21973,21 +22036,28 @@
       "avatar": "avatars/rico.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "超级弹射",
+        "en": "Super Bouncy",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "连续发球机",
+        "en": "Multiball Launcher",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "vision",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "piper": {
       "name": "佩佩",
@@ -22025,21 +22095,28 @@
       "avatar": "avatars/piper.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "伏击",
-        "type": "damage_aura",
-        "desc": "远程与草丛狙击伤害提升"
+        "name": "魔术子弹",
+        "en": "Snappy Sniping",
+        "type": "reload_passive"
       },
       "gadget": {
-        "name": "自动瞄准器",
-        "type": "cc",
-        "cooldown": 14.0,
-        "desc": "击退并减速近身敌人，芭菲附带伤害"
+        "name": "制导装置",
+        "en": "Homemade Recipe",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "health",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "emz": {
       "name": "艾魅",
@@ -22073,21 +22150,28 @@
       "avatar": "avatars/emz.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "自我激励",
+        "en": "Hype",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "好友卡",
+        "en": "Friendzoner",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "spike": {
       "name": "斯派克",
@@ -22122,21 +22206,28 @@
       "avatar": "avatars/spike.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "曲线球",
-        "type": "range_focus",
-        "desc": "弹道覆盖与射程视野扩展"
+        "name": "旋转刺球",
+        "en": "Curveball",
+        "type": "range_passive"
       },
       "gadget": {
-        "name": "生命仙人掌",
+        "name": "生命之树",
+        "en": "Life Plant",
         "type": "heal",
-        "cooldown": 14.0,
-        "desc": "回血续航，芭菲附带加速"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "vision",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "chester": {
       "name": "切斯特",
@@ -22168,21 +22259,28 @@
       "avatar": "avatars/chester.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "独铃绝技",
+        "en": "Single Bellomania",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "骰子游戏",
+        "en": "Spicy Dice",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "nori": {
       "name": "阿宪",
@@ -22220,21 +22318,28 @@
       "avatar": "avatars/nori.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "忍者风范",
+        "en": "His Mothers Son",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "鲜鱼寿司",
+        "en": "Sushi Snack",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "vince": {
       "name": "文斯",
@@ -22268,21 +22373,28 @@
       "avatar": "avatars/vince.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "毛虫归家",
+        "en": "Come To Papa",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "滚烫咖啡",
+        "en": "Hot Coffee",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "colette": {
       "name": "科莱特",
@@ -22318,21 +22430,28 @@
       "avatar": "avatars/colette.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "横冲直撞",
+        "en": "Push It",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "有去有回",
+        "en": "Gotcha",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "bibi": {
       "name": "比比",
@@ -22364,21 +22483,28 @@
       "avatar": "avatars/bibi.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "击球手本色",
-        "type": "speed_boost",
-        "desc": "高速走位贴脸挥棒"
+        "name": "本垒打",
+        "en": "Home Run",
+        "type": "speed_passive"
       },
       "gadget": {
-        "name": "维生素强化剂",
+        "name": "强效维生素",
+        "en": "Vitamin Booster",
         "type": "heal",
-        "cooldown": 15.0,
-        "desc": "快速恢复生命，芭菲附带加速"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "bo": {
       "name": "阿渤",
@@ -22410,21 +22536,28 @@
       "avatar": "avatars/bo.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "捕熊陷阱",
+        "en": "Snare A Bear",
+        "type": "damage_passive"
       },
       "gadget": {
         "name": "超级图腾",
-        "type": "boost",
-        "cooldown": 15.0,
-        "desc": "增益爆发与装弹，芭菲附带加速"
+        "en": "Super Totem",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "health"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "melodie": {
       "name": "麦乐迪",
@@ -22460,21 +22593,28 @@
       "avatar": "avatars/melodie.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "明快节拍",
+        "en": "Fast Beats",
+        "type": "speed_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "铺垫间奏",
+        "en": "Interlude",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "amber": {
       "name": "琥珀",
@@ -22510,21 +22650,28 @@
       "avatar": "avatars/amber.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "烈焰燃料",
-        "type": "damage_aura",
-        "desc": "持续火流增伤压制"
+        "name": "焦油虹吸",
+        "en": "Scorchin Siphon",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
+        "name": "燧石",
+        "en": "Fire Starters",
         "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "lou": {
       "name": "小罗",
@@ -22559,21 +22706,28 @@
       "avatar": "avatars/lou.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "透骨冰霜",
+        "en": "Hypothermia",
+        "type": "slow_on_hit"
       },
       "gadget": {
-        "name": "控场力场",
+        "name": "清凉冰饮",
+        "en": "Cryo Syrup",
         "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "stu": {
       "name": "斯图",
@@ -22605,21 +22759,28 @@
       "avatar": "avatars/stu.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "燃料补给",
+        "en": "Gaso-Heal",
+        "type": "kill_or_lifesteal"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "破墙而出",
+        "en": "Breakthrough",
+        "type": "wallbreak",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "squeak": {
       "name": "史魁克",
@@ -22651,21 +22812,28 @@
       "avatar": "avatars/squeak.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "连锁反应",
+        "en": "Chain Reaction",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "黏液残渣",
+        "en": "Residue",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "fang": {
       "name": "阿方",
@@ -22701,21 +22869,28 @@
       "avatar": "avatars/fang.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "真气护体",
+        "en": "Divine Soles",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "爆雨梨花",
+        "en": "Corn-Fu",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "gale": {
       "name": "格尔",
@@ -22747,21 +22922,28 @@
       "avatar": "avatars/gale.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "雪上加霜",
+        "en": "Freezing Snow",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
+        "name": "人造飓风",
+        "en": "Twister",
         "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "gus": {
       "name": "格斯",
@@ -22793,21 +22975,28 @@
       "avatar": "avatars/gus.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "生命源泉",
+        "en": "Health Bonanza",
+        "type": "kill_or_lifesteal"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "灵体冲撞",
+        "en": "Knockback Spirit",
+        "type": "cc",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "mina": {
       "name": "蜜娜",
@@ -22847,21 +23036,28 @@
       "avatar": "avatars/mina.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "行云流水",
+        "en": "Zum Zum Zum",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "舞无止境",
+        "en": "Capo-What?",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "8bit": {
       "name": "8比特",
@@ -22893,21 +23089,28 @@
       "avatar": "avatars/8bit.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "更大更强",
+        "en": "Boosted Booster",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "备用代币",
+        "en": "Extra Credits",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "tick": {
       "name": "迪克",
@@ -22941,21 +23144,28 @@
       "avatar": "avatars/tick.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "震荡爆破",
-        "type": "slow_control",
-        "desc": "投掷命中附带减速与余伤"
+        "name": "悉心保养",
+        "en": "Well Oiled",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "震荡弹",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "击退减速近身威胁，芭菲附带伤害"
+        "name": "疯狂分裂",
+        "en": "Mine Mania",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "vision"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "mrp": {
       "name": "P先生",
@@ -22987,21 +23197,28 @@
       "avatar": "avatars/mrp.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "小心轻放",
+        "en": "Handle With Care",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "贴身助手",
+        "en": "Porter Reinforcements",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "pierce": {
       "name": "皮尔斯",
@@ -23043,21 +23260,28 @@
       "avatar": "avatars/pierce.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "精准瞄具",
-        "type": "range_focus",
-        "desc": "射程与视野侦测强化"
+        "name": "水流阻力",
+        "en": "Mission Swimpossible",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战术撤步",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "拉开身位位移，芭菲附带护盾"
+        "name": "无底弹匣",
+        "en": "Bottomless Mags",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "shelly": {
       "name": "雪莉",
@@ -23091,21 +23315,28 @@
       "avatar": "avatars/shelly.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "震荡射击",
-        "type": "slow_control",
-        "desc": "攻击附带强力减速控制"
+        "name": "快速包扎",
+        "en": "Band-Aid",
+        "type": "band_aid"
       },
       "gadget": {
-        "name": "冲刺跑鞋",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "向前快速突进，芭菲附带护盾"
+        "name": "陶土飞靶",
+        "en": "Clay Pigeons",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "speed",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "jessie": {
       "name": "杰西",
@@ -23137,21 +23368,29 @@
       "avatar": "avatars/jessie.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "脉冲炮台",
+        "en": "Shocky",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "火花塞",
+        "en": "Spark Plug",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "pet_power"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd",
+        "pet_power"
+      ]
     },
     "elprimo": {
       "name": "艾尔·普里莫",
@@ -23186,21 +23425,28 @@
       "avatar": "avatars/elprimo.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "流星火雨",
-        "type": "slow_control",
-        "desc": "近战压制附带灼烧减速"
+        "name": "流星突袭",
+        "en": "Meteor Rush",
+        "type": "speed_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "流星腰带",
+        "en": "Asteroid Belt",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "speed"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "byron": {
       "name": "拜伦",
@@ -23235,21 +23481,28 @@
       "avatar": "avatars/byron.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "精准穿刺",
+        "en": "Injection",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "附加剂量",
+        "en": "Booster Shots",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "dynamike": {
       "name": "爆破麦克",
@@ -23283,21 +23536,28 @@
       "avatar": "avatars/dynamike.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "震荡爆破",
-        "type": "slow_control",
-        "desc": "投掷命中附带减速与余伤"
+        "name": "超强爆破",
+        "en": "Demolition",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "背包炸药",
+        "name": "震爆配件",
+        "en": "Satchel Charge",
         "type": "cc",
-        "cooldown": 15.0,
-        "desc": "强控眩晕/减速，芭菲附带伤害"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "leon": {
       "name": "里昂",
@@ -23335,21 +23595,28 @@
       "avatar": "avatars/leon.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "隐秘治愈",
-        "type": "heal_passive",
-        "desc": "潜行与切入持续回血"
+        "name": "隐遁疾行",
+        "en": "Smoke Trails",
+        "type": "stealth_speed"
       },
       "gadget": {
-        "name": "棒棒糖投放器",
-        "type": "heal",
-        "cooldown": 15.0,
-        "desc": "续航与隐匿支援，芭菲附带加速"
+        "name": "镜像投射器",
+        "en": "Clone Projector",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "crow": {
       "name": "黑鸦",
@@ -23388,21 +23655,28 @@
       "avatar": "avatars/crow.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "剧毒侵蚀",
-        "type": "slow_control",
-        "desc": "持续毒伤附带削弱减速"
+        "name": "虚弱缠身",
+        "en": "Extra Toxic",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "减速毒素",
+        "name": "减速催化剂",
+        "en": "Slowing Toxin",
         "type": "cc",
-        "cooldown": 15.0,
-        "desc": "触发减速控场，芭菲附带额外伤害"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "bull": {
       "name": "公牛",
@@ -23437,21 +23711,28 @@
       "avatar": "avatars/bull.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "硬汉护盾",
-        "type": "shield_passive",
-        "desc": "低血量触发常驻高额减伤"
+        "name": "钢筋铁骨",
+        "en": "Tough Guy",
+        "type": "low_hp_shield"
       },
       "gadget": {
-        "name": "T骨牛排",
+        "name": "丁骨导弹",
+        "en": "T-Bone Missile",
         "type": "heal",
-        "cooldown": 14.0,
-        "desc": "瞬间回复大量生命，芭菲附带加速"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "speed"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "max": {
       "name": "麦克斯",
@@ -23483,21 +23764,28 @@
       "avatar": "avatars/max.png",
       "ammo_max": 4,
       "star_power": {
-        "name": "游击装填",
-        "type": "extra_ammo",
-        "desc": "四发弹夹并提升装弹速度"
+        "name": "游击装弹",
+        "en": "Run N Gun",
+        "type": "reload_passive"
       },
       "gadget": {
-        "name": "相位移动器",
+        "name": "相位偏移器",
+        "en": "Phase Shifter",
         "type": "dash",
-        "cooldown": 14.0,
-        "desc": "无敌突进位移，芭菲附带护盾"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "frank": {
       "name": "弗兰肯",
@@ -23531,21 +23819,28 @@
       "avatar": "avatars/frank.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "海绵体/力量掠夺",
-        "type": "damage_aura",
-        "desc": "强化重锤伤害与压制力"
+        "name": "坚韧皮肤",
+        "en": "Sponge",
+        "type": "low_hp_shield"
       },
       "gadget": {
-        "name": "降噪耳机",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "开启霸体护盾减伤，芭菲附带回血"
+        "name": "迷人魅力",
+        "en": "Irresistible Attraction",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "health",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "carl": {
       "name": "卡尔",
@@ -23577,21 +23872,28 @@
       "avatar": "avatars/carl.png",
       "ammo_max": 1,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "陀螺防护",
+        "en": "Protective Pirouette",
+        "type": "low_hp_shield"
       },
       "gadget": {
-        "name": "飞钩突进",
+        "name": "飞行钩爪",
+        "en": "Flying Hook",
         "type": "dash",
-        "cooldown": 14.0,
-        "desc": "位移拉近或脱身，芭菲附带护盾"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "mico": {
       "name": "米科",
@@ -23623,21 +23925,28 @@
       "avatar": "avatars/mico.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "就地取材",
+        "en": "Monkey Business",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "刺耳尖叫",
+        "en": "Clipping Scream",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "gray": {
       "name": "戈雷",
@@ -23669,21 +23978,28 @@
       "avatar": "avatars/gray.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "虚假伤害",
+        "en": "Fake Injury",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "神奇手杖",
+        "en": "Walking Cane",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "gadget_cd",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "kit": {
       "name": "凯特",
@@ -23721,21 +24037,28 @@
       "avatar": "avatars/kit.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "超级黏人",
+        "en": "Overly Attached",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "纸箱潜行",
+        "en": "Cardboard Box",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "gadget_cd",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "kenji": {
       "name": "健次",
@@ -23773,21 +24096,28 @@
       "avatar": "avatars/kenji.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "鱼片护身",
+        "en": "Nigiri Nemesis",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "回生细卷",
+        "en": "Hosomaki Healing",
+        "type": "heal",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "poco": {
       "name": "波克",
@@ -23821,21 +24151,28 @@
       "avatar": "avatars/poco.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "魔音独奏",
+        "en": "Screeching Solo",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急救脉冲",
+        "name": "音叉",
+        "en": "Tuning Fork",
         "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "penny": {
       "name": "潘妮",
@@ -23871,21 +24208,28 @@
       "avatar": "avatars/penny.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "财大气粗",
+        "en": "Heavy Coffers",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "趣味盐桶",
+        "en": "Salty Barrel",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "bea": {
       "name": "贝亚",
@@ -23923,21 +24267,28 @@
       "avatar": "avatars/bea.png",
       "ammo_max": 1,
       "star_power": {
-        "name": "蜂巢护盾",
-        "type": "shield_passive",
-        "desc": "强化针就绪/低血时获得减伤护盾"
+        "name": "糖衣护盾",
+        "en": "Honeycomb",
+        "type": "low_hp_shield"
       },
       "gadget": {
-        "name": "蜂蜜糖浆",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围减速控场，芭菲附带额外伤害"
+        "name": "嗡鸣蜂房",
+        "en": "Rattled Hive",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "otis": {
       "name": "奥蒂斯",
@@ -23969,21 +24320,29 @@
       "avatar": "avatars/otis.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "墨水充沛",
+        "en": "Ink Refills",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "墨迹斑斑",
+        "en": "Phat Splatter",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "super_charge"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd",
+        "super_charge"
+      ]
     },
     "pearl": {
       "name": "珀尔",
@@ -24019,21 +24378,28 @@
       "avatar": "avatars/pearl.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "高温护盾",
+        "en": "Heat Shield",
+        "type": "low_hp_shield"
       },
       "gadget": {
-        "name": "破墙爆破",
-        "type": "wallbreak",
-        "cooldown": 15.0,
-        "desc": "破坏周边墙体并造成伤害，芭菲附带探草显形"
+        "name": "焦糊怪味",
+        "en": "Overcooked",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "speed",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "najia": {
       "name": "娜吉亚",
@@ -24076,21 +24442,28 @@
       "avatar": "avatars/najia.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "以毒生毒",
+        "en": "Poisonous Protector",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "连锁毒潭",
+        "en": "Poison Puddles",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "vision",
+        "health"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "sirius": {
       "name": "西里乌斯",
@@ -24128,21 +24501,28 @@
       "avatar": "avatars/sirius.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "至暗魔星",
+        "en": "The Darkest Starr",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
+        "name": "新星创生",
+        "en": "A Starr Is Born",
         "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "vision"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "nita": {
       "name": "妮塔",
@@ -24176,21 +24556,28 @@
       "avatar": "avatars/nita.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "灵魂协同",
+        "en": "Bear With Me",
+        "type": "pet_lifesteal"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "人造皮毛",
+        "en": "Faux Fur",
+        "type": "shield",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "speed"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "buzz": {
       "name": "巴兹",
@@ -24224,21 +24611,28 @@
       "avatar": "avatars/buzz.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "装备升级",
+        "en": "Tougher Torpedo",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "透视墨镜",
+        "en": "X-Ray-Shades",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "speed",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "nani": {
       "name": "纳妮",
@@ -24272,21 +24666,28 @@
       "avatar": "avatars/nani.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "精准瞄具",
-        "type": "range_focus",
-        "desc": "射程与视野侦测强化"
+        "name": "自动对焦",
+        "en": "Autofocus",
+        "type": "range_passive"
       },
       "gadget": {
-        "name": "战术撤步",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "拉开身位位移，芭菲附带护盾"
+        "name": "感同身受",
+        "en": "Return To Sender",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "gigi": {
       "name": "琪琪",
@@ -24318,21 +24719,28 @@
       "avatar": "avatars/gigi.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "援助之手",
+        "en": "A Helping Hand",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "弄弦起舞",
+        "en": "Longer Strings",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "shade": {
       "name": "谢德",
@@ -24372,21 +24780,28 @@
       "avatar": "avatars/shade.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "急速掠袭",
+        "en": "Spooky Speedster",
+        "type": "speed_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "诡异长臂",
+        "en": "Longarms",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "belle": {
       "name": "贝尔",
@@ -24424,21 +24839,29 @@
       "avatar": "avatars/belle.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "精准瞄具",
-        "type": "range_focus",
-        "desc": "射程与视野侦测强化"
+        "name": "雷电护体",
+        "en": "Positive Feedback",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战术撤步",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "拉开身位位移，芭菲附带护盾"
+        "name": "备用陷阱",
+        "en": "Nest Egg",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "reload"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd",
+        "reload"
+      ]
     },
     "lily": {
       "name": "莉莉",
@@ -24472,21 +24895,28 @@
       "avatar": "avatars/lily.png",
       "ammo_max": 2,
       "star_power": {
-        "name": "暗影突袭",
-        "type": "speed_boost",
-        "desc": "高移速近身爆发"
+        "name": "草木皆兵",
+        "en": "Vigilance",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "暗影领域",
+        "name": "藏木于林",
+        "en": "Vanish",
         "type": "dash",
-        "cooldown": 15.0,
-        "desc": "突进切入或脱战，芭菲附带护盾"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "kaze": {
       "name": "风姬",
@@ -24524,21 +24954,28 @@
       "avatar": "avatars/kaze.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "风卷残云",
+        "en": "Gratuity Included",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "待客有方",
+        "en": "Gracious Host",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "alli": {
       "name": "鳄梨",
@@ -24572,21 +25009,28 @@
       "avatar": "avatars/alli.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "凶暴猛兽",
+        "en": "You Better Run You Better Take Cover",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "冷血寻踪",
+        "en": "Cold-Blooded",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "angelo": {
       "name": "安吉洛",
@@ -24624,21 +25068,28 @@
       "avatar": "avatars/angelo.png",
       "ammo_max": 1,
       "star_power": {
-        "name": "赋能箭头",
-        "type": "heal_passive",
-        "desc": "命中与水战持续续航"
+        "name": "化险为夷",
+        "en": "Empower",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "飞跃脱身",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "快速位移脱离险境，芭菲附带短盾"
+        "name": "锐利飞刺",
+        "en": "Master Fletcher",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "cordelius": {
       "name": "科迪琉斯",
@@ -24672,21 +25123,28 @@
       "avatar": "avatars/cordelius.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "好事多\\q蘑\\q",
+        "en": "Comboshrooms",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "毒菇禁令",
+        "en": "Poison Mushroom",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "darryl": {
       "name": "达里尔",
@@ -24720,21 +25178,28 @@
       "avatar": "avatars/darryl.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "钢圈加固",
+        "en": "Steel Hoops",
+        "type": "low_hp_shield"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "柏油桶",
+        "en": "Tar Barrel",
+        "type": "cc",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "doug": {
       "name": "道格",
@@ -24768,21 +25233,28 @@
       "avatar": "avatars/doug.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "自给自足",
+        "en": "Self Service",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "芥末超标",
+        "en": "Extra Mustard",
+        "type": "cc",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "speed"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "berry": {
       "name": "拜瑞",
@@ -24816,21 +25288,28 @@
       "avatar": "avatars/berry.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "快马加鞭",
+        "en": "Floor Is Fine",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "友谊马尾",
+        "en": "Friendship Is Great",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "janet": {
       "name": "珍妮特",
@@ -24862,21 +25341,28 @@
       "avatar": "avatars/janet.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "精准瞄具",
-        "type": "range_focus",
-        "desc": "射程与视野侦测强化"
+        "name": "台前试音",
+        "en": "Vocal Warm Up",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战术撤步",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "拉开身位位移，芭菲附带护盾"
+        "name": "员工通道",
+        "en": "Backstage Pass",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "vision"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "clancy": {
       "name": "克兰西",
@@ -24916,21 +25402,28 @@
       "avatar": "avatars/clancy.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "以战养战",
+        "en": "Pumping Up",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "转移阵地",
+        "en": "Tactical Retreat",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "tara": {
       "name": "塔拉",
@@ -24964,21 +25457,28 @@
       "avatar": "avatars/tara.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "治疗魅影",
+        "en": "Healing Shade",
+        "type": "kill_or_lifesteal"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "异界帮手",
+        "en": "Support From Beyond",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "speed",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "lumi": {
       "name": "露米",
@@ -25014,21 +25514,28 @@
       "avatar": "avatars/lumi.png",
       "ammo_max": 2,
       "star_power": {
-        "name": "冰霜晨星",
-        "type": "slow_control",
-        "desc": "晨星锤命中附带减速"
+        "name": "半速律动",
+        "en": "Half-Time",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "冰封引爆",
+        "name": "无情冰霜",
+        "en": "Grim And Frostbitten",
         "type": "cc",
-        "cooldown": 14.0,
-        "desc": "范围减速控制，芭菲附带伤害"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "cosmo": {
       "name": "科斯莫",
@@ -25064,21 +25571,28 @@
       "avatar": "avatars/cosmo.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "旋进加速",
+        "en": "Precession",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
+        "name": "星体撞击",
+        "en": "Planetary Pushback",
         "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "sprout": {
       "name": "芽芽",
@@ -25112,21 +25626,28 @@
       "avatar": "avatars/sprout.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "震荡爆破",
-        "type": "slow_control",
-        "desc": "投掷命中附带减速与余伤"
+        "name": "疯狂生长",
+        "en": "Overgrowth",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "震荡弹",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "击退减速近身威胁，芭菲附带伤害"
+        "name": "移栽铲",
+        "en": "Transplant",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "maisie": {
       "name": "麦茜",
@@ -25158,21 +25679,28 @@
       "avatar": "avatars/maisie.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "精准瞄具",
-        "type": "range_focus",
-        "desc": "射程与视野侦测强化"
+        "name": "弹震症",
+        "en": "Tremors",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战术撤步",
+        "name": "紧急撤离",
+        "en": "Disengage",
         "type": "dash",
-        "cooldown": 14.0,
-        "desc": "拉开身位位移，芭菲附带护盾"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "glowy": {
       "name": "格鲁伊",
@@ -25212,21 +25740,28 @@
       "avatar": "avatars/glowy.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "无情寄生",
+        "en": "Parasitism",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "海底救援",
+        "en": "Slippery Savior",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "draco": {
       "name": "德拉科",
@@ -25265,21 +25800,28 @@
       "avatar": "avatars/draco.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "华丽扫拨",
+        "en": "Shredding",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "绝地反击",
+        "en": "Last Stand",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "bolt": {
       "name": "博尔特",
@@ -25315,21 +25857,28 @@
       "avatar": "avatars/bolt.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "断线风筝",
+        "en": "Toss Up",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "高端机油",
+        "en": "Oil Change",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "health"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "chuck": {
       "name": "查克",
@@ -25365,21 +25914,28 @@
       "avatar": "avatars/chuck.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "凭票上车！",
+        "en": "Tickets Please",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "惊魂列车",
+        "en": "Ghost Train",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "health"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "bonnie": {
       "name": "邦尼",
@@ -25417,21 +25973,29 @@
       "avatar": "avatars/bonnie.png",
       "ammo_max": 1,
       "star_power": {
-        "name": "精准瞄具",
-        "type": "range_focus",
-        "desc": "射程与视野侦测强化"
+        "name": "黑火药",
+        "en": "Black Powder",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "糖果狂飙",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "装弹与伤害爆发，芭菲附带加速"
+        "name": "甜蜜猛攻",
+        "en": "Sugar Rush",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "super_charge",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd",
+        "super_charge"
+      ]
     },
     "meeple": {
       "name": "谜宝",
@@ -25463,21 +26027,28 @@
       "avatar": "avatars/meeple.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "直达目标",
+        "en": "Do Not Pass Go",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "愤怒掀桌",
+        "en": "Ragequit",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "speed",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "barley": {
       "name": "巴利",
@@ -25512,21 +26083,28 @@
       "avatar": "avatars/barley.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "震荡爆破",
-        "type": "slow_control",
-        "desc": "投掷命中附带减速与余伤"
+        "name": "生命之源",
+        "en": "Medical Use",
+        "type": "attack_heal"
       },
       "gadget": {
-        "name": "震荡弹",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "击退减速近身威胁，芭菲附带伤害"
+        "name": "草本精粹",
+        "en": "Herbal Tonic",
+        "type": "heal",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "willow": {
       "name": "薇洛",
@@ -25561,21 +26139,28 @@
       "avatar": "avatars/willow.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "失心痴迷",
+        "en": "Obsession",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "潜形匿影",
+        "en": "Dive",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "moe": {
       "name": "阿萌",
@@ -25611,21 +26196,28 @@
       "avatar": "avatars/moe.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "灵巧飞石",
+        "en": "Skipping Stones",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "地下宝藏",
+        "en": "Dodgy Digging",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "grom": {
       "name": "格罗姆",
@@ -25659,21 +26251,28 @@
       "avatar": "avatars/grom.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "震荡爆破",
-        "type": "slow_control",
-        "desc": "投掷命中附带减速与余伤"
+        "name": "X因素",
+        "en": "X-Factor",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "震荡弹",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "击退减速近身威胁，芭菲附带伤害"
+        "name": "密集呼叫",
+        "en": "Radio Check",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "meg": {
       "name": "梅格",
@@ -25709,21 +26308,28 @@
       "avatar": "avatars/meg.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "防御力场",
+        "en": "Force Field",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "机甲重置",
+        "en": "Repurpose",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "speed",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "rt": {
       "name": "阿尔缇",
@@ -25761,21 +26367,28 @@
       "avatar": "avatars/rt.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "无损记录",
+        "en": "Recording",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "应急信道",
+        "en": "Out Of Line",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "ruffs": {
       "name": "拉夫",
@@ -25809,21 +26422,28 @@
       "avatar": "avatars/ruffs.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "绝对制空",
+        "en": "Air Superiority",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "就地掩护",
+        "en": "Take Cover",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "gene": {
       "name": "吉恩",
@@ -25859,21 +26479,28 @@
       "avatar": "avatars/gene.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "灵魂掌掴",
+        "en": "Spirit Slap",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "神灯爆发",
+        "name": "神灯喷嘴",
+        "en": "Lamp Blowout",
         "type": "cc",
-        "cooldown": 14.0,
-        "desc": "击退近身敌人，芭菲附带伤害"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "vision",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "sy": {
       "name": "沙迪",
@@ -25907,21 +26534,28 @@
       "avatar": "avatars/sy.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "肆虐黄沙",
+        "en": "Rude Sands",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "甜蜜好梦",
+        "en": "Sweet Dreams",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "speed"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "finx": {
       "name": "芬克斯",
@@ -25957,21 +26591,28 @@
       "avatar": "avatars/finx.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "漫长等待",
+        "en": "Hieroglyph Halt",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "逆转未来",
+        "en": "Back To The Finxture",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "damian": {
       "name": "达米安",
@@ -26013,21 +26654,28 @@
       "avatar": "avatars/damian.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "拳拳到肉",
+        "en": "Vulgar Display Of Punch",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "抢麦疗伤",
+        "en": "Spiritual Healing",
+        "type": "heal",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "ash": {
       "name": "阿拾",
@@ -26069,21 +26717,28 @@
       "avatar": "avatars/ash.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "重帚初击",
+        "en": "First Bash",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "静心丸",
+        "en": "Chill Pill",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "speed",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "juju": {
       "name": "珠珠",
@@ -26122,21 +26777,28 @@
       "avatar": "avatars/juju.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "震荡爆破",
-        "type": "slow_control",
-        "desc": "投掷命中附带减速与余伤"
+        "name": "麻痹飞针",
+        "en": "Numbing Needles",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "震荡弹",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "击退减速近身威胁，芭菲附带伤害"
+        "name": "自然加持",
+        "en": "Elementalist",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "eve": {
       "name": "伊芙",
@@ -26165,21 +26827,29 @@
       "avatar": "avatars/eve.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "逆转投射",
+        "en": "Unnatural Order",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "先走一步",
+        "en": "Gotta Go",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "reload",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd",
+        "reload"
+      ]
     },
     "larrylawrie": {
       "name": "拉里和劳里",
@@ -26213,21 +26883,28 @@
       "avatar": "avatars/larrylawrie.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "震荡爆破",
-        "type": "slow_control",
-        "desc": "投掷命中附带减速与余伤"
+        "name": "协议：增援",
+        "en": "Protocol Assist",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "震荡弹",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "击退减速近身威胁，芭菲附带伤害"
+        "name": "指令：撤离",
+        "en": "Order Fall Back",
+        "type": "dash",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "hank": {
       "name": "汉克",
@@ -26265,21 +26942,28 @@
       "avatar": "avatars/hank.png",
       "ammo_max": 1,
       "star_power": {
-        "name": "蓄势待发",
-        "type": "speed_boost",
-        "desc": "蓄力与贴身压迫移速提升"
+        "name": "一触即发",
+        "en": "Its Gonna Blow",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "路障护盾",
+        "name": "铜墙铁壁",
+        "en": "Barricade",
         "type": "shield",
-        "cooldown": 14.0,
-        "desc": "获得高额减伤护盾，芭菲附带回血"
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "health",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "lola": {
       "name": "萝拉",
@@ -26311,21 +26995,29 @@
       "avatar": "avatars/lola.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "热吻疗人",
+        "en": "Sealed With A Kiss",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "美丽定格",
+        "en": "Freeze Frame",
+        "type": "cc",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "reload",
+        "health"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd",
+        "reload"
+      ]
     },
     "trunk": {
       "name": "桩",
@@ -26363,21 +27055,28 @@
       "avatar": "avatars/trunk.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "昆虫霸主",
+        "en": "New Insect Overlords",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "忙碌工蚁",
+        "en": "Worker Ants",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "charlie": {
       "name": "查莉",
@@ -26409,21 +27108,28 @@
       "avatar": "avatars/charlie.png",
       "ammo_max": 1,
       "star_power": {
-        "name": "领域压制",
-        "type": "slow_control",
-        "desc": "控场攻击附带减速与灼烧"
+        "name": "消化殆尽",
+        "en": "Digestive",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "蜘蛛群",
-        "type": "shield",
-        "cooldown": 15.0,
-        "desc": "阻挡伤害并自保，芭菲附带回血"
+        "name": "骇人蜘蛛",
+        "en": "Spiders",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "rosa": {
       "name": "罗莎",
@@ -26458,21 +27164,28 @@
       "avatar": "avatars/rosa.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "尖刺拳套",
+        "en": "Thorny Gloves",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "锐利灌丛",
+        "en": "Unfriendly Bushes",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "speed",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "ziggy": {
       "name": "兹奇",
@@ -26507,21 +27220,28 @@
       "avatar": "avatars/ziggy.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "雷霆余波",
-        "type": "slow_control",
-        "desc": "落雷附带减速与余伤"
+        "name": "浑身酥麻",
+        "en": "Thunderstruck",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "控场力场",
-        "type": "cc",
-        "cooldown": 15.0,
-        "desc": "范围击退减速，芭菲附带伤害"
+        "name": "电光四射",
+        "en": "Electric Shuffle",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "buster": {
       "name": "巴斯特",
@@ -26559,21 +27279,28 @@
       "avatar": "avatars/buster.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "防弹背心",
+        "en": "Kevlar Vest",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "慢镜头回放",
+        "en": "Slo-Mo Replay",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "speed",
+        "health"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "jacky": {
       "name": "雅琪",
@@ -26608,21 +27335,28 @@
       "avatar": "avatars/jacky.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "碎岩反击",
+        "en": "Counter Crush",
+        "type": "speed_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "喷气加速器",
+        "en": "Pneumatic Booster",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "ollie": {
       "name": "奥利",
@@ -26657,21 +27391,28 @@
       "avatar": "avatars/ollie.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "重甲庇护",
-        "type": "shield_passive",
-        "desc": "低血/冲锋获得常驻减伤护盾"
+        "name": "叛逆精神",
+        "en": "Renegade",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战甲护盾",
-        "type": "shield",
-        "cooldown": 14.0,
-        "desc": "瞬间开启高额减伤护盾，芭菲附带回血"
+        "name": "我的地盘",
+        "en": "Regulate",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "speed",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "pam": {
       "name": "帕姆",
@@ -26703,21 +27444,28 @@
       "avatar": "avatars/pam.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "治愈禁区",
+        "en": "Mamas Squeeze",
+        "type": "kill_or_lifesteal"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "废料吸盘",
+        "en": "Scrapsucker",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "vision"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "wendy": {
       "name": "温蒂",
@@ -26751,21 +27499,28 @@
       "avatar": "avatars/wendy.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "太阳能盾",
+        "en": "Solar Shield",
+        "type": "low_hp_shield"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "风力驱动",
+        "en": "Wind-Powered",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "sam": {
       "name": "山姆",
@@ -26803,21 +27558,28 @@
       "avatar": "avatars/sam.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "迅捷猎手",
-        "type": "speed_boost",
-        "desc": "常驻移速强化，便于切入拉扯"
+        "name": "铁血复苏",
+        "en": "Hearty Recovery",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "影袭突进",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "高速突进切入，芭菲附带护盾"
+        "name": "磁吸力场",
+        "en": "Magnetic Field",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "jaeyong": {
       "name": "载勇",
@@ -26848,21 +27610,28 @@
       "avatar": "avatars/jaeyong.png",
       "ammo_max": 3,
       "star_power": {
-        "name": "战地急救",
-        "type": "heal_passive",
-        "desc": "命中与辅助持续回血"
+        "name": "飙高音",
+        "en": "Extra High Note",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急救脉冲",
-        "type": "heal",
-        "cooldown": 14.0,
-        "desc": "为自身与周围友军回血，芭菲附带加速"
+        "name": "狂欢周末",
+        "en": "Weekend Warrior",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "rey": {
       "name": "雷伊",
@@ -26899,21 +27668,28 @@
       },
       "ammo_max": 3,
       "star_power": {
-        "name": "精准瞄具",
-        "type": "range_focus",
-        "desc": "射程与视野侦测强化"
+        "name": "吃过路兵",
+        "en": "En Passant",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "战术撤步",
-        "type": "dash",
-        "cooldown": 14.0,
-        "desc": "拉开身位位移，芭菲附带护盾"
+        "name": "经典开局",
+        "en": "Rey Lopez",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "shield",
+        "damage"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     },
     "ruby": {
       "name": "露比",
@@ -26950,23 +27726,30 @@
       },
       "ammo_max": 3,
       "star_power": {
-        "name": "火力全开",
-        "type": "damage_aura",
-        "desc": "普攻伤害常驻强化"
+        "name": "险中求胜",
+        "en": "Double Or Nothing",
+        "type": "damage_passive"
       },
       "gadget": {
-        "name": "急速装填",
-        "type": "boost",
-        "cooldown": 14.0,
-        "desc": "瞬补弹药并短暂增伤，芭菲附带加速"
+        "name": "洗牌切牌",
+        "en": "Shuffle And Cut",
+        "type": "tactical_boost",
+        "cooldown": 15.0
       },
-      "buffies": {
-        "gadget": "妙具冷却-20%并附带次级战术特效",
-        "star": "星徽之力被动数值强化+25%",
-        "hyper": "极限充能延长+1.4秒，期间普攻附带灼烧且判定增宽"
-      }
+      "default_gears": [
+        "damage",
+        "shield"
+      ],
+      "available_gears": [
+        "damage",
+        "shield",
+        "speed",
+        "health",
+        "vision",
+        "gadget_cd"
+      ]
     }
   },
   "snapshot": "2026-12-08",
-  "calibration": "hero-manual-2026-12-08-v4.3-buffies"
+  "calibration": "hero-manual-2026-12-08-v4.5-real-loadouts"
 }

@@ -742,7 +742,7 @@ def orders(state, side, weights):
                 use_gadget = True
             elif gtype == "dash" and (unit["hp"] < hp * .48 or (opponents and near_enemy_d <= 4.5)):
                 use_gadget = True
-            elif gtype == "boost" and unit["ammo"] <= 1 and (opponents or action.get("fire")):
+            elif gtype in ("reload_boost", "tactical_boost", "boost") and unit["ammo"] <= 1 and (opponents or action.get("fire")):
                 use_gadget = True
             elif gtype == "wallbreak" and near_enemy_d <= 6.5 and action.get("fire"):
                 use_gadget = True
@@ -771,6 +771,25 @@ def decision(state, side, profile):
     return packet
 
 
+def default_coach_loadout(state, side):
+    """Built-in coach picks 2 Gears per unit based on map bush density and hero role."""
+    lanes = state["geometry"].get("lanes", [])
+    bush_d = sum(l.get("grass", 0) for l in lanes) / max(1, len(lanes)) if lanes else 0.0
+    out = {}
+    for uid in e.unit_ids(side):
+        u = state["units"][uid]
+        h = u["hero"]
+        avail = set(e.ROSTER[h].get("available_gears", []))
+        gears = list(e.ROSTER[h].get("default_gears", ["damage", "shield"]))
+        if bush_d >= 0.14:
+            if e.ROSTER[h]["role"] in ("Tank", "Assassin") and "speed" in avail:
+                gears = ["speed", "damage"]
+            elif "vision" in avail:
+                gears = ["vision", "damage"]
+        out[uid] = {"gears": gears[:2]}
+    return out
+
+
 def run_match(map_id, seed, players, first=None, *, fast=False):
     state = e.make_match(map_id, seed, first)
     if fast:
@@ -778,6 +797,16 @@ def run_match(map_id, seed, players, first=None, *, fast=False):
     while state["phase"] == "draft":
         side, _ = e.draft_actor(state)
         e.submit(state, side, decision(state, side, players[side]))
+    # Post-draft coach loadout selection (each side's coach picks 2 Gears per hero!)
+    for side in e.SIDES:
+        prof = players[side]
+        if "custom_team" in prof:
+            mod = _load_team_module(prof["custom_team"])
+            fn = getattr(mod, "choose_loadout", None)
+            if callable(fn):
+                e.apply_loadout(state, side, fn(e.observation(state, side)))
+        else:
+            e.apply_loadout(state, side, default_coach_loadout(state, side))
     while state["phase"] == "battle":
         for side in e.SIDES:
             e.submit(state, side, decision(state, side, players[side]))
