@@ -170,7 +170,7 @@ def _effective_coach_weights(profile, mode):
     return w
 
 
-def rate_hero(map_id, hero, taken, enemy_picks, profile, is_ban=False):
+def rate_hero_detail(map_id, hero, taken, enemy_picks, profile, is_ban=False):
     info = e.MAPS[map_id]
     mode = info["mode"]
     weights = _effective_coach_weights(profile, mode)
@@ -181,61 +181,135 @@ def rate_hero(map_id, hero, taken, enemy_picks, profile, is_ban=False):
     kind = prof["role"]
     mechs = e.hero_mechs(hero)
     stype = e.hero_super(hero)
-    hp, speed, reach, damage, p_speed, interval = e.roster_stats(hero)
+    hp, speed, reach, damage, _, interval = e.roster_stats(hero)
     dps = damage / max(0.35, interval)
+    reasons = []
 
-    value = info["effect"].get(hero, 0) / 35 * weights["map_weight"]
-    value += bias_map.get(hero, 0.0)
-    value += hp * .000065 + (speed - 2.3) * 1.15 * weights["speed"] + dps * .00018 + reach * .20 * weights["reach"]
+    map_eff = info["effect"].get(hero, 0) / 35 * weights["map_weight"]
+    bias = bias_map.get(hero, 0.0)
+    base_stat = hp * .000065 + (speed - 2.3) * 1.15 * weights["speed"] + dps * .00018 + reach * .20 * weights["reach"]
+    value = map_eff + bias + base_stat
+    if map_eff >= 0.7:
+        reasons.append("该图历史胜率高")
+    if bias >= 0.45:
+        reasons.append("训练自学习 T0")
 
     # Terrain synergy
+    terrain_bonus = 0.0
     if kind == "Marksman":
-        value -= 3.2 * wall_amount
+        terrain_bonus -= 3.2 * wall_amount
     if kind == "Tank":
-        value += 1.5 * wall_amount + 0.8 * grass_amount
+        terrain_bonus += 1.5 * wall_amount + 0.8 * grass_amount
     if "over_wall" in mechs or hero in e.WALL_BREAKERS:
-        value += 3.8 * wall_amount * weights["wall_artillery"]
+        tb = 3.8 * wall_amount * weights["wall_artillery"]
+        terrain_bonus += tb
+        if tb >= 0.45:
+            reasons.append("多墙图越墙/拆墙优势")
     if "water_walk" in mechs:
-        value += 5.5 * water * weights["water_trait"]
+        wb = 5.5 * water * weights["water_trait"]
+        terrain_bonus += wb
+        if wb >= 0.35:
+            reasons.append("水面通行优势")
     if "pierce" in mechs or "close_range_scale" in mechs or hero in e.STEALTH_HEROES:
-        value += 2.6 * grass_amount * weights["bush_scout"]
+        gb = 2.6 * grass_amount * weights["bush_scout"]
+        terrain_bonus += gb
+        if gb >= 0.45:
+            reasons.append("多草图探草/隐身优势")
+    value += terrain_bonus
 
     # Mode-intrinsic synergy
     if mode == "heist":
         value += dps * .00022 + (0.6 if hero in e.WALL_BREAKERS or stype == "summon" else 0.0)
+        if dps >= 2600 or stype == "summon":
+            reasons.append("金库高爆发/拆家")
     elif mode == "brawlBall":
         value += hp * .00005 + (speed - 2.4) * .8 + (0.5 if hero in e.WALL_BREAKERS else 0.0)
+        if hero in e.WALL_BREAKERS:
+            reasons.append("足球拆门墙")
     elif mode in ("bounty", "knockout"):
         value += reach * .14 + (0.5 if stype in ("pierce_beam", "leap") else 0.0)
+        if reach >= 9.0:
+            reasons.append("长手压制")
     elif mode == "hotZone":
         value += hp * .00004 + (0.55 if stype in ("heal", "shield", "summon") else 0.0)
+        if stype in ("heal", "shield", "summon"):
+            reasons.append("热区阵地续航")
 
-    # Counter-pick against already-picked opponents
+    # Dynamic counter-pick against already-picked opponents
     if enemy_picks and not is_ban:
         cw = weights["counter"]
         e_tanks = sum(e.ROSTER[g]["role"] == "Tank" or e.roster_stats(g)[0] >= 9500 for g in enemy_picks)
         e_long = sum(e.roster_stats(g)[2] >= 8.5 for g in enemy_picks)
         e_slow = sum(e.roster_stats(g)[1] <= 2.35 for g in enemy_picks)
         e_short = sum(e.roster_stats(g)[2] <= 4.5 for g in enemy_picks)
-        if e_tanks:
-            if dps >= 2600 or "slow" in mechs or "close_range_scale" in mechs or reach >= 8.5:
-                value += .42 * e_tanks * cw
-        if e_long:
-            if "over_wall" in mechs or stype in ("leap", "dash") or speed >= 2.75 or hero in e.STEALTH_HEROES:
-                value += .40 * e_long * cw
-        if e_slow:
-            # Fast strafers / throwers punish slow turrets like 8-Bit
-            if speed >= 2.65 or "over_wall" in mechs or "bounce" in mechs:
-                value += .48 * e_slow * cw
-        if e_short:
-            if reach >= 8.0 or "slow" in mechs:
-                value += .36 * e_short * cw
+        e_artillery = sum(e.ROSTER[g]["role"] == "Artillery" or "over_wall" in e.hero_mechs(g) for g in enemy_picks)
+        e_stealth = sum(g in e.STEALTH_HEROES for g in enemy_picks)
+        if e_tanks and (dps >= 2600 or "slow" in mechs or "close_range_scale" in mechs or reach >= 8.5):
+            value += .48 * e_tanks * cw
+            reasons.append("克制敌方高血坦克")
+        if e_long and ("over_wall" in mechs or stype in ("leap", "dash") or speed >= 2.75 or hero in e.STEALTH_HEROES):
+            value += .45 * e_long * cw
+            reasons.append("突进/越墙切敌方长手")
+        if e_slow and (speed >= 2.65 or "over_wall" in mechs or "bounce" in mechs):
+            value += .55 * e_slow * cw
+            reasons.append("高机动/越墙克制慢速炮台")
+        if e_short and (reach >= 8.0 or "slow" in mechs):
+            value += .42 * e_short * cw
+            reasons.append("拉扯/减速风筝敌方近战")
+        if e_artillery and (stype in ("leap", "dash") or hero in e.WALL_BREAKERS):
+            value += .45 * e_artillery * cw
+            reasons.append("拆墙/突脸反制敌方投手")
+        if e_stealth and ("pierce" in mechs or "poison" in mechs or stype == "summon"):
+            value += .38 * e_stealth * cw
+            reasons.append("穿透/毒伤/召唤反隐")
 
     if is_ban:
         value *= weights["ban_power"]
     else:
-        value -= weights["diversity"] * sum(e.ROSTER[g]["role"] == kind for g in taken)
-    return value
+        same_role = sum(e.ROSTER[g]["role"] == kind for g in taken)
+        value -= weights["diversity"] * same_role
+        if taken and same_role == 0:
+            reasons.append("补齐阵容定位")
+    return round(value, 3), reasons[:3]
+
+
+def rate_hero(map_id, hero, taken, enemy_picks, profile, is_ban=False):
+    return rate_hero_detail(map_id, hero, taken, enemy_picks, profile, is_ban=is_ban)[0]
+
+
+def recommend_bp(profile, map_id, bans=(), ours=(), enemy=(), action="pick", top_n=5):
+    """Real-time dynamic BP recommendation given current bans, ally picks, and enemy picks."""
+    if map_id not in e.MAPS:
+        raise ValueError(f"未知地图：{map_id}")
+    used = set(bans) | set(ours) | set(enemy)
+    is_ban = action == "ban"
+    scored = []
+    for hid in e.ROSTER:
+        if hid in used:
+            continue
+        score, reasons = rate_hero_detail(map_id, hid, list(ours), list(enemy), profile, is_ban=is_ban)
+        scored.append((score, hid, reasons))
+    scored.sort(key=lambda row: row[0], reverse=True)
+    info = e.MAPS[map_id]
+    return {
+        "map": map_id,
+        "map_name": info["name"],
+        "mode": info["modeCn"],
+        "action": action,
+        "bans": list(bans),
+        "ours": list(ours),
+        "enemy": list(enemy),
+        "recommendations": [
+            {
+                "hero": hid,
+                "name": e.ROSTER[hid]["name"],
+                "role": e.ROSTER[hid]["roleCn"],
+                "score": score,
+                "reasons": reasons or ["综合属性均衡"],
+            }
+            for score, hid, reasons in scored[:top_n]
+        ],
+    }
 
 
 def coach(state, side, profile):

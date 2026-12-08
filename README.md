@@ -40,8 +40,13 @@ python3 arena2d.py train --games 100000 --seed 1201 --mode all --out 2D训练-�
 # 双方策略打正式决赛：同地图 BO3 + 总体 BO7（自动覆盖六大核心模式，先赢 4 盘夺冠）
 python3 arena2d.py bo7 --a 2D训练-A/policy.json --b 2D训练-B/policy.json --seed 951782 --out 2D决赛-BO7
 
-# 导出最强教练的各模式推荐 Ban & Pick 清单（供玩家自己打排位参考）
-python3 arena2d.py coach-report --policy 2D训练-A/policy.json --top 10
+# 实时动态 BP 教练（交互式，边输入双方禁选边动态算反制推荐）
+python3 arena2d.py bp --policy 2D训练-A/policy.json --map hard-rock-mine --interactive
+
+# 或单步查询动态反制（例如：已禁阿渤、P先生，对面选了8比特和弗兰肯）
+python3 arena2d.py bp --policy 2D训练-A/policy.json --map hard-rock-mine --bans 阿渤,P先生 --enemy 8比特,弗兰肯
+
+# 也可以直接在 2D观赛.html（或 GitHub Pages）展开「动态 BP 教练助手」导入 policy.json 实时点选！
 
 # 或按传统双边循环赛打多场
 python3 arena2d.py series --a 2D训练-A/policy.json --b 2D训练-B/policy.json --seed 951782 --pairs 4 --out 2D正式赛

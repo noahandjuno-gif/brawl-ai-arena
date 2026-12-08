@@ -333,6 +333,66 @@ def coach_report_cmd(args):
     show(report)
 
 
+def _resolve_hero_list(raw):
+    if not raw:
+        return []
+    by_name={v["name"]:k for k,v in e.ROSTER.items()}
+    by_en={v["en"].lower():k for k,v in e.ROSTER.items()}
+    out=[]
+    for token in raw.split(","):
+        t=token.strip()
+        if not t:
+            continue
+        hid=t if t in e.ROSTER else by_name.get(t) or by_en.get(t.lower())
+        if not hid:
+            raise ValueError(f"未识别英雄：{t}")
+        out.append(hid)
+    return out
+
+
+def bp_cmd(args):
+    if not hasattr(p,"recommend_bp"):
+        raise ValueError("当前引擎不支持动态 bp。")
+    profile=p.load(args.policy)
+    bans=_resolve_hero_list(args.bans)
+    ours=_resolve_hero_list(args.ours)
+    enemy=_resolve_hero_list(args.enemy)
+    if not args.interactive:
+        show(p.recommend_bp(profile,args.map,bans=bans,ours=ours,enemy=enemy,action=args.action,top_n=args.top))
+        return
+    print(f"=== 动态 BP 实时教练｜{e.MAPS[args.map]['name']} ({e.MAPS[args.map]['modeCn']}) ===")
+    print("输入指令：ban <英雄> / our <英雄> / enemy <英雄> / undo / quit（支持中文名或英文 ID）")
+    history=[]
+    while True:
+        action="ban" if len(bans)<2 else "pick"
+        rec=p.recommend_bp(profile,args.map,bans=bans,ours=ours,enemy=enemy,action=action,top_n=args.top)
+        print(f"\n当前已禁：{[e.ROSTER[h]['name'] for h in bans]} | 己方：{[e.ROSTER[h]['name'] for h in ours]} | 敌方：{[e.ROSTER[h]['name'] for h in enemy]}")
+        print(f"推荐下一步（{'禁用 Ban' if action=='ban' else '选人 Pick'}）：")
+        for i,row in enumerate(rec["recommendations"],1):
+            print(f"  {i}. {row['name']} ({row['hero']}, {row['role']})  分:{row['score']}  理由:{' / '.join(row['reasons'])}")
+        try:
+            line=input("BP> ").strip()
+        except EOFError:
+            break
+        if not line or line in ("quit","exit","q"):
+            break
+        if line=="undo" and history:
+            kind,hid=history.pop()
+            (bans if kind=="ban" else ours if kind=="our" else enemy).remove(hid)
+            continue
+        parts=line.split(None,1)
+        if len(parts)!=2 or parts[0] not in ("ban","our","enemy"):
+            print("格式：ban 英雄 / our 英雄 / enemy 英雄 / undo / quit")
+            continue
+        try:
+            hids=_resolve_hero_list(parts[1])
+            for hid in hids:
+                (bans if parts[0]=="ban" else ours if parts[0]=="our" else enemy).append(hid)
+                history.append((parts[0],hid))
+        except ValueError as exc:
+            print(exc)
+
+
 _WORKER_E = None
 _WORKER_P = None
 
@@ -679,6 +739,17 @@ def arguments():
         creport.add_argument("--mode",choices=sorted({m["mode"] for m in e.MAPS.values()}),help="指定单个模式")
         creport.add_argument("--top",type=positive,default=10,help="输出推荐前 N 名英雄")
         creport.add_argument("--out",help="可选：将报告保存为 JSON 文件")
+
+    if hasattr(p,"recommend_bp"):
+        bp_parser=command("bp",bp_cmd)
+        bp_parser.add_argument("--policy",help="训好的教练 policy.json，省略则用基线")
+        bp_parser.add_argument("--map",choices=e.MAPS,default=getattr(e,"DEFAULT_MAP","hard-rock-mine"))
+        bp_parser.add_argument("--bans",default="",help="已禁英雄（逗号分隔，支持中文名或英文 ID）")
+        bp_parser.add_argument("--ours",default="",help="己方已选英雄（逗号分隔）")
+        bp_parser.add_argument("--enemy",default="",help="敌方已选英雄（逗号分隔）")
+        bp_parser.add_argument("--action",choices=("pick","ban"),default="pick")
+        bp_parser.add_argument("--top",type=positive,default=5)
+        bp_parser.add_argument("--interactive","-i",action="store_true",help="进入实时交互式动态 BP 教练模式")
 
     server=command("serve",serve)
     server.add_argument("--db",required=True)
