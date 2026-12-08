@@ -172,8 +172,23 @@ def export(args):
     show({"replay":str(Path(args.out).resolve()),"rounds":len(state["turns"])})
 
 
+def team_label(spec, profile=None):
+    if isinstance(profile, dict) and profile.get("name"):
+        return str(profile["name"])
+    s = str(spec)
+    style_names = {"balanced": "均衡基线", "pressure": "压制基线", "control": "控场基线"}
+    if s in style_names:
+        return style_names[s]
+    path = Path(s)
+    if path.stem in ("champion", "team", "profile", "best", "bot") and path.parent.name:
+        return path.parent.name
+    return path.stem or s
+
+
 def play(args):
-    state=p.run_match(args.map,args.seed,{"A":p.load(args.a),"B":p.load(args.b)},args.first)
+    pa,pb=p.load(args.a),p.load(args.b)
+    state=p.run_match(args.map,args.seed,{"A":pa,"B":pb},args.first)
+    state["team_names"]={"A":team_label(args.a,pa),"B":team_label(args.b,pb)}
     if args.replay:
         write_json(args.replay,state)
     show(e.finish_summary(state))
@@ -185,6 +200,7 @@ def map_pool(mode):
 
 def series(args):
     players={"X":p.load(args.a),"Y":p.load(args.b)}
+    labels={"X":team_label(args.a,players["X"]),"Y":team_label(args.b,players["Y"])}
     match_count=args.pairs*2
     directory=Path(args.out)
     directory.mkdir(parents=True,exist_ok=False)
@@ -198,6 +214,7 @@ def series(args):
         game_seed=e.seed_for(args.seed,"tournament",pair)
         map_id=schedule[(schedule_offset+pair)%len(schedule)]
         state=p.run_match(map_id,game_seed,dict(zip(e.SIDES,(players[team[0]],players[team[1]]))))
+        state["team_names"]={"A":labels[team[0]],"B":labels[team[1]]}
         outcome=e.finish_summary(state)
         outcome["teams"]=dict(zip(e.SIDES,team))
         for side, name in zip(e.SIDES,team):
@@ -245,6 +262,7 @@ def pick_bo7_maps(seed, sets, mode, explicit_maps=None):
 
 def bo7(args):
     players={"X":p.load(args.a),"Y":p.load(args.b)}
+    labels={"X":team_label(args.a,players["X"]),"Y":team_label(args.b,players["Y"])}
     directory=Path(args.out)
     directory.mkdir(parents=True,exist_ok=False)
     sets_total=args.sets
@@ -290,6 +308,7 @@ def bo7(args):
             total_kills[order[0]]+=outcome["kills"]["A"]
             total_kills[order[1]]+=outcome["kills"]["B"]
             replay_name=f"set-{s_idx+1:02}-game-{g_idx:02}-{map_id}.json"
+            state["team_names"]={"A":labels[order[0]],"B":labels[order[1]]}
             write_json(directory/replay_name,state)
             games.append({
                 "game":g_idx,"teams":{"A":order[0],"B":order[1]},
