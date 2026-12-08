@@ -48,4 +48,4 @@ python3 arena2d.py live-new --db 2D决赛.sqlite --map hard-rock-mine --seed 951
 python3 arena2d.py serve --db 2D决赛.sqlite
 ```
 
-更多细节请参阅 `2D使用说明.txt` 与 `使用说明.txt`。
+更多细节请参阅 `2D使用说明.txt`、`使用说明.txt`；如需组织多位 AI 限时 1 小时训练并互相打积分赛，直接复制 `2D参赛AI提示词.txt` 发给各参赛 AI 即可。
