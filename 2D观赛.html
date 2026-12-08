@@ -367,14 +367,23 @@ function draw(time){
    ctx.beginPath();ctx.arc(z.pos[0],z.pos[1],z.r,0,Math.PI*2);
    ctx.strokeStyle=stroke;ctx.lineWidth=.08;ctx.setLineDash([.22,.14]);ctx.stroke();ctx.setLineDash([]);
  }
+ // Render Gray bidirectional portals
+ for(const pt of frame.portals||[]){
+   ctx.beginPath();ctx.moveTo(pt.a[0],pt.a[1]);ctx.lineTo(pt.b[0],pt.b[1]);
+   ctx.strokeStyle='#a78bfa66';ctx.lineWidth=.08;ctx.setLineDash([.2,.2]);ctx.stroke();ctx.setLineDash([]);
+   for(const end of [pt.a,pt.b]){
+     circle(end[0],end[1],.55,'#7c3aed55');
+     ctx.beginPath();ctx.arc(end[0],end[1],.55,0,Math.PI*2);ctx.strokeStyle='#c4b5fd';ctx.lineWidth=.10;ctx.stroke();
+   }
+ }
  for(const b of frame.bullets)circle(b[0],b[1],.14,teams[b[2]]);
- // Render persistent summons (Nita bear, Jessie turret, Penny mortar)
+ // Render persistent summons (Nita bear, Jessie turret, Penny mortar, Tick head, Mr.P, Eve, Sirius, Juju, Lola)
  for(const sm of frame.summons||[]){
    if(sm.hp<=0)continue;
    const [sx,sy]=sm.pos, sc=teams[sm.side]||'#fff', sr=.44;
    circle(sx,sy,sr,sc+'cc');
    ctx.beginPath();ctx.arc(sx,sy,sr,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=.08;ctx.stroke();
-   const iconMap={bear:'熊',turret:'塔',mortar:'炮',porter:'企',hatchling:'蚤',shadow:'影',doll:'偶',ego:'身'};
+   const iconMap={bear:'熊',turret:'塔',mortar:'炮',tick_head:'头',porter:'企',hatchling:'蚤',shadow:'影',doll:'偶',ego:'身'};
    const icon=iconMap[sm.kind]||'召';
    ctx.fillStyle='#102024';ctx.font='bold .40px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(icon,sx,sy);
    const pct=Math.max(0,Math.min(1,sm.hp/Math.max(1,sm.max_hp||sm.hp)));
@@ -422,6 +431,19 @@ function draw(time){
    // Gadget ready green pip (top-right of unit)
    if(typeof unit.gadget_cd==='number'&&unit.gadget_cd<=curTick){
      circle(x+r*.82,y-r*.82,.15,'#38e54d');
+   }
+   // Shadow Realm / Charlie Cocoon / Lou Freeze visuals
+   if(unit.realm_until&&unit.realm_until>curTick){
+     ctx.beginPath();ctx.arc(x,y,r+.34,0,Math.PI*2);ctx.strokeStyle='#9333ea';ctx.lineWidth=.14;ctx.setLineDash([.2,.1]);ctx.stroke();ctx.setLineDash([]);
+   }
+   if(unit.cocoon_hp&&unit.cocoon_hp>0){
+     circle(x,y,r+.14,'#f8fafccc');
+     ctx.beginPath();ctx.arc(x,y,r+.14,0,Math.PI*2);ctx.strokeStyle='#e2e8f0';ctx.lineWidth=.12;ctx.stroke();
+     ctx.fillStyle='#475569';ctx.font='bold .38px system-ui';ctx.textAlign='center';ctx.fillText('茧',x,y);
+   }
+   if(unit.freeze&&unit.freeze>0){
+     ctx.beginPath();ctx.arc(x,y,r+.16,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,unit.freeze/100));
+     ctx.strokeStyle='#38bdf8';ctx.lineWidth=.10;ctx.stroke();
    }
    // Hard CC & Team Buff indicators (Stun, Mute, Speed Boost)
    if(unit.speed_until&&unit.speed_until>curTick){
