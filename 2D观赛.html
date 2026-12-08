@@ -387,6 +387,26 @@ function draw(time){
    if(typeof unit.gadget_cd==='number'&&unit.gadget_cd<=curTick){
      circle(x+r*.82,y-r*.82,.15,'#38e54d');
    }
+   // Brawler mark indicators (R-T, Belle, Vince, Cosmo, Doug, Kaze, Rey)
+   const mks=unit.marks||{};
+   if(mks.doug){
+     ctx.beginPath();ctx.arc(x,y,r+.22,0,Math.PI*2);ctx.strokeStyle='#ffd166';ctx.lineWidth=.14;ctx.stroke();
+   }
+   if(mks.cosmo){
+     ctx.beginPath();ctx.arc(x,y,r+.32,0,Math.PI*2);ctx.setLineDash([.16,.12]);ctx.strokeStyle='#4cc9f0';ctx.lineWidth=.10;ctx.stroke();ctx.setLineDash([]);
+   }
+   const markBadges=[];
+   if(mks.rt)markBadges.push(['✦','#ff6b35']);
+   if(mks.belle)markBadges.push(['◎','#f72585']);
+   if(mks.vince)markBadges.push(['❖','#80ed99']);
+   if(mks.kaze)markBadges.push(['✹','#ff2a2a']);
+   if(mks.rey)markBadges.push(['◈','#ffd166']);
+   if(markBadges.length){
+     ctx.font='bold .42px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+     markBadges.forEach(([sym,col],idx)=>{
+       ctx.fillStyle=col;ctx.fillText(sym,x-r*.85+idx*.42,y-r*.85);
+     });
+   }
    const maxHp=heroes[unit.hero]?.stats?.health||unit.hp;
    const hpPct=Math.max(0,Math.min(1,unit.hp/Math.max(1,maxHp)));
    ctx.fillStyle='#0d1719cc';ctx.fillRect(x-.58,y+r+.08,1.16,.15);

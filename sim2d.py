@@ -320,6 +320,7 @@ def init_unit(uid, name, mode, state=None):
          "ammo": max_ammo(name), "reload_tick": 0, "next_fire": 0, "revive": None,
          "super": 100 if "start_charged" in hero_mechs(name) else 0,
          "hyper": 0, "hyper_until": 0, "gadget_cd": 0, "boost_until": 0, "bea_charged": False,
+         "marks": {},
          "shield_until": 0, "slow_until": 0, "poison_ticks": 0, "poison_dmg": 0,
          "reveal_until": 0, "stealth_until": 0,
          "root_until": 0, "last_combat_tick": 0, "pending_shot": None}
@@ -599,7 +600,7 @@ def reset_positions(state):
         u.update(pos=spawn(uid,state),vel=[0.0,0.0],hp=roster_stats(u["hero"])[0],ammo=max_ammo(u["hero"]),reload_tick=0,next_fire=0,
                  revive=None,shield_until=0,slow_until=0,poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
                  root_until=0,last_combat_tick=state["tick"],pending_shot=None,
-                 hyper_until=0,boost_until=0,bea_charged=False)
+                 hyper_until=0,boost_until=0,bea_charged=False,marks={})
         if "start_charged" in hero_mechs(u["hero"]):
             u["super"]=100
 
@@ -762,6 +763,24 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
         else:
             u["stealth_until"]=max(u.get("stealth_until",0),tick+round(25*h_mult))
         return
+    if u["hero"]=="doug":
+        # Doug Super: hot-dog revive mark on self or lowest-HP nearby ally (5.0s)
+        cands=[(ally["hp"]/max(1,roster_stats(ally["hero"])[0]),oid,ally) for oid,ally in alive.items()
+               if oid[0]==side and distance(u["pos"],ally["pos"])<=4.8*h_mult]
+        if cands:
+            _,oid,ally=min(cands)
+            ally.setdefault("marks",{})["doug"]={"by":uid,"until":tick+round(25*h_mult)}
+        return
+    if u["hero"] in ("belle","vince","cosmo"):
+        # Mark-applying projectile super
+        d=distance(u["pos"],aim)
+        if d>=.03:
+            direction=[(aim[i]-u["pos"][i])/d for i in range(2)]
+            bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":direction,"left":reach*1.25,"reach":reach*1.25,
+                            "speed":max(16,speed*1.25),"damage":round(damage*0.85),"side":side,"owner":uid,"hero":u["hero"],
+                            "over_wall":False,"pierce":False,"bounces":0,"hit":[],"is_super":True,"hyper":h_mult>1.0,
+                            "apply_mark":u["hero"]})
+        return
     if stype=="heal":
         for oid,ally in alive.items():
             if oid[0]==side and distance(u["pos"],ally["pos"])<=4.8*h_mult:
@@ -786,6 +805,9 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
         for eid,enemy in alive.items():
             if eid[0]!=side and distance(u["pos"],enemy["pos"])<=1.9*h_mult:
                 hits[eid]=hits.get(eid,0)+round(damage*1.15)
+                if u["hero"]=="kaze":
+                    # Kaze Super: delayed explosion mark (2.0s)
+                    enemy.setdefault("marks",{})["kaze"]={"by":uid,"explode_at":tick+10,"dmg":round(2200*h_mult)}
         return
     if stype=="pierce_beam":
         d=distance(u["pos"],aim)
@@ -856,7 +878,7 @@ def combat_tick(state,actions):
             u.update(hp=roster_stats(u["hero"])[0],pos=spawn(uid,state),vel=[0.0,0.0],ammo=max_ammo(u["hero"]),revive=None,
                      shield_until=0,slow_until=0,poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
                      root_until=0,last_combat_tick=tick,pending_shot=None,
-                     hyper_until=0,boost_until=0,bea_charged=False)
+                     hyper_until=0,boost_until=0,bea_charged=False,marks={})
             if "start_charged" in hero_mechs(u["hero"]):
                 u["super"]=100
     alive={uid:u for uid,u in state["units"].items() if u["hp"]>0}
@@ -899,6 +921,16 @@ def combat_tick(state,actions):
     hits={}
     bullets=state["bullets"]
     for uid,u in alive.items():
+        # Expire timed marks & trigger Kaze delayed explosion mark
+        umarks=u.get("marks")
+        if umarks:
+            for mk in list(umarks.keys()):
+                mv=umarks[mk]
+                if mk=="kaze" and tick>=mv.get("explode_at",999999):
+                    hits[uid]=hits.get(uid,0)+mv.get("dmg",2200)
+                    umarks.pop(mk,None)
+                elif "until" in mv and tick>=mv["until"]:
+                    umarks.pop(mk,None)
         if u.get("poison_ticks",0)>0 and tick%5==0:
             hits[uid]=hits.get(uid,0)+u.get("poison_dmg",0)
             u["poison_ticks"]-=1
@@ -974,7 +1006,9 @@ def combat_tick(state,actions):
         hit_radius=RADIUS+(0.15 if b.get("hyper") else 0.0)
         for uid,u in alive.items():
             if uid[0]==b["side"] or uid in already: continue
-            when=circle_t(a,z,u["pos"],radius=hit_radius)
+            # Cosmo magnet mark expands friendly projectile hit radius (+0.35 tiles)
+            u_rad=hit_radius+(0.35 if "cosmo" in u.get("marks",{}) else 0.0)
+            when=circle_t(a,z,u["pos"],radius=u_rad)
             if when is not None and when<first:
                 first,target,hit_safe=when,uid,None
         if hit_safe:
@@ -996,6 +1030,29 @@ def combat_tick(state,actions):
             elif "close_range_scale" in bmechs:
                 dmg*=max(.68,min(1.45,1.45-.77*(traveled/reach)))
             t_unit=alive[target]
+            t_marks=t_unit.setdefault("marks",{})
+            # Belle vulnerability mark: +35% all incoming damage
+            if "belle" in t_marks:
+                dmg*=1.35
+            # Vince moth mark: Vince basic attacks deal +40% dmg, restore +1 ammo & slow
+            owner=alive.get(b.get("owner"))
+            if "vince" in t_marks and b.get("hero")=="vince" and not b.get("is_super"):
+                dmg*=1.40
+                t_unit["slow_until"]=max(t_unit.get("slow_until",0),tick+6)
+                if owner:
+                    owner["ammo"]=min(max_ammo("vince"),owner["ammo"]+1)
+            # R-T mark detonation: next hit from any ally pops mark for +1400 bonus dmg
+            rt_pop=0
+            if "rt" in t_marks and t_marks["rt"].get("by","")[:1]==b["side"]:
+                t_marks.pop("rt",None)
+                rt_pop=1400
+            # Rey charge mark: repeated Rey hit deals +400..1400 based on fill progress
+            rey_pop=0
+            if b.get("hero")=="rey" and not b.get("is_super"):
+                if "rey" in t_marks:
+                    prog=min(1.0,max(0.0,(tick-t_marks["rey"].get("since",tick))/15.0))
+                    rey_pop=round(400+1000*prog)
+                t_marks["rey"]={"by":b.get("owner"),"since":tick,"until":tick+30}
             if t_unit.get("shield_until",0)>tick:
                 dmg*=.55
             if t_unit.get("hyper_until",0)>tick:
@@ -1005,11 +1062,24 @@ def combat_tick(state,actions):
                 tmhp=roster_stats(t_unit["hero"])[0]
                 if t_unit["hp"]<tmhp*.55 or abs(t_unit.get("vel",[0,0])[0])+abs(t_unit.get("vel",[0,0])[1])>0.2:
                     dmg*=.81
-            damage=round(dmg)
+            damage=round(dmg)+rt_pop+rey_pop
             hits[target]=hits.get(target,0)+damage
+            # Apply new marks from this hit (R-T basic, Belle/Vince/Cosmo supers)
+            if b.get("hero")=="rt" and not b.get("is_super") and rt_pop==0:
+                t_marks["rt"]={"by":b.get("owner"),"until":tick+25}
+            am=b.get("apply_mark")
+            if am=="belle":
+                # Belle can only have one active mark at a time
+                for _oid,_ou in state["units"].items():
+                    if _ou.get("marks",{}).get("belle",{}).get("by")==b.get("owner"):
+                        _ou["marks"].pop("belle",None)
+                t_marks["belle"]={"by":b.get("owner")}
+            elif am=="vince":
+                t_marks["vince"]={"by":b.get("owner"),"until":tick+40}
+            elif am=="cosmo":
+                t_marks["cosmo"]={"by":b.get("owner"),"until":tick+30}
             if inside_cover(state,t_unit["pos"]):
                 t_unit["reveal_until"]=max(t_unit.get("reveal_until",0),tick+REVEAL_TICKS)
-            owner=alive.get(b.get("owner"))
             if owner:
                 if not b.get("is_super"):
                     add_charge(owner, 26)
@@ -1057,6 +1127,15 @@ def combat_tick(state,actions):
             add_charge(u, min(25,damage/roster_stats(u["hero"])[0]*45))
         u["hp"]=max(0,u["hp"]-damage)
         if u["hp"]==0:
+            # Doug hot-dog revive mark: prevent death, revive in place at 50% HP, keep gems/bounty!
+            dm=u.get("marks",{}).pop("doug",None)
+            if dm and tick<dm.get("until",0):
+                u["hp"]=round(roster_stats(u["hero"])[0]*0.50)
+                u["shield_until"]=max(u.get("shield_until",0),tick+5)
+                u["pending_shot"]=None
+                u["root_until"]=0
+                continue
+            u["marks"]={}
             u["pending_shot"]=None
             u["root_until"]=0
             killer_side=other(uid[0])
