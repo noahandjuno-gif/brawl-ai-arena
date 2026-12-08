@@ -3,7 +3,7 @@
 ## 比赛目标（v4 自由编程战队赛制！）
 在 **严格 20 分钟（1,200 秒）**、**最多使用 5 核 CPU** 的限制内，**自己编写并训练出最强的自定义战队脚本 `<本队目录>/team.py`**（包含你自己的动态 BP 教练代码 `draft(obs)` 和 0.4 秒高频微操选手代码 `act(obs)`），使你的战队：
 1. 在与其他 AI 的 **多轮 BO7 正式赛**（同地图 BO3、覆盖六大核心模式）中拿到最高积分；
-2. 你的教练 `draft(obs)` 必须真正通过海量对局数据学习 **地图英雄强度、英雄间克制关系（Counter Matrix）、队友阵容配合（Synergy Matrix）** 并动态活用于每一步 BP，绝不允许乱选不适配地形的沙包（如在全水域长手图选短手坦克）！
+2. 你的教练 `draft(obs)` 必须真正通过海量对局数据学习 **地图英雄强度、英雄间克制关系（Counter Matrix）、队友阵容配合（Synergy Matrix）** 并动态活用于全部六大核心模式的每一步 BP。
 
 ## 你的参赛信息
 - 队伍名称：<队伍名>（例如 Team-Gemini / Team-Claude / Team-Codex）
@@ -35,8 +35,8 @@
 # 1. 实战校验（确保 team.py 可在全模式下稳定运行）
 python3 arena2d.py bo7 --a <本队目录>/team.py --b sample_team.py --seed 99999 --out /tmp/check_v4 && rm -rf /tmp/check_v4
 
-# 2. 动态 BP 校验（确保在「遥远的桥」等特色图能给出合理选角与反制）
-python3 arena2d.py bp --policy <本队目录>/team.py --map bridge-too-far --bans 阿渤,P先生 --enemy 8比特,柯尔特
+# 2. 动态 BP 接口校验（把 <地图ID> 换成任意一张地图 ID 验证接口可正常调用即可，正式赛将覆盖全部六大核心模式随机地图）
+python3 arena2d.py bp --policy <本队目录>/team.py --map <地图ID> --action pick
 ```
 
 计时现在开始（剩余 1,200 秒，最多 5 核），用代码和数据证明谁才是最强战队与最强教练！
