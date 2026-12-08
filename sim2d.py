@@ -11,7 +11,7 @@ from engine import DRAFT_STEPS, SIDES, other, seed_for, unit_ids
 PROTOCOL = 2
 VIEWER = "2D观赛.html"
 DEFAULT_MAP = "hard-rock-mine"
-WIDTH, HEIGHT = 24, 14
+WIDTH, HEIGHT = 33, 21
 DT, STEP_TICKS = .2, 2
 TICK_LIMIT, LIMIT, GOAL = 450, 225, 24
 GEM_GOAL, GEM_SPAWN_TICKS, GEM_SECOND_TICK, GEM_COUNTDOWN_TICKS, GEM_LIMIT = 10, 35, 20, 75, 1050
@@ -22,14 +22,14 @@ HOTZONE_LIMIT, BOUNTY_GOAL, BOUNTY_LIMIT = 750, 20, 600
 KNOCKOUT_ROUND_LIMIT, KNOCKOUT_GAS_START, KNOCKOUT_WIN_ROUNDS = 300, 120, 2
 BALL_GOAL, BALL_LIMIT, BALL_OVERTIME = 2, 750, 600
 DEFAULT_TOURNAMENT_MODE = "gemGrab"
-RADIUS = .38
+RADIUS = .45
 STEALTH_HEROES = {"leon", "sandy", "alli"}
 WALL_BREAKERS = {"colt", "brock", "shelly", "piper", "dynamike", "grom", "frank", "bull", "elprimo", "gene", "pearl"}
 
 DATA = json.loads(Path(__file__).with_name("data2d.json").read_text(encoding="utf-8"))
 MAPS = DATA["maps"]
 ROSTER = DATA["heroes"]
-BALANCE = DATA["calibration"] + "-v4"
+BALANCE = DATA["calibration"] + "-v4.1-33x21"
 # Fallback projectile speed and interval for this arena's single-shot model.
 ROLE_TIMING = {
     "Tank": (12,.64), "Marksman": (19,.90), "Assassin": (15,.66),
@@ -39,7 +39,7 @@ ROLE_TIMING = {
 MODE_SETTINGS = {
     "gemGrab": ([], "宝石争霸"),
     "brawlBall": ([], "乱斗足球"),
-    "hotZone": ([(12,3.5),(12,10.5)], "热点争夺"),
+    "hotZone": ([(16.5,5.5),(16.5,15.5)], "热点争夺"),
     "heist": ([], "金库攻防"),
     "knockout": ([], "极限淘汰赛"),
     "bounty": ([], "赏金猎人"),
@@ -59,10 +59,10 @@ def mode_settings(info):
     if mode in MODE_SETTINGS:
         return MODE_SETTINGS[mode]
     if mode in PUSH_MODES:
-        return ([(8.6,7),(12,7),(15.4,7)], f"{info.get('modeCn', mode)} · 横向推进")
+        return ([(11.5,10.5),(16.5,10.5),(21.5,10.5)], f"{info.get('modeCn', mode)} · 横向推进")
     if mode in ELIM_MODES:
-        return ([(12,4),(12,10)], f"{info.get('modeCn', mode)} · 据点与击倒")
-    return ([(12,3.5),(12,10.5)], f"{info.get('modeCn', mode)} · 控点")
+        return ([(16.5,5.5),(16.5,15.5)], f"{info.get('modeCn', mode)} · 据点与击倒")
+    return ([(16.5,5.5),(16.5,15.5)], f"{info.get('modeCn', mode)} · 控点")
 
 
 def distance(a,b):
@@ -70,34 +70,30 @@ def distance(a,b):
 
 
 def _merge_grid_rects(grid, tile_chars):
-    """Merge contiguous grid cells matching tile_chars into minimal rectangles in 24x14 space."""
+    """Merge contiguous grid cells matching tile_chars into minimal rectangles in 1:1 33x21 tile space."""
     H, W = len(grid), len(grid[0])
-    # Standard 3v3 Brawlify PNGs (21x33) have a 1-tile outer border around the playable grid.
-    pad = 1 if (W <= 21 and H == 33) else 0
-    tw = WIDTH / (H + 2 * pad)
-    th = HEIGHT / (W + 2 * pad)
+    tw = WIDTH / H
+    th = HEIGHT / W
     used = [[False] * W for _ in range(H)]
     rects = []
     for r in range(H):
         for c in range(W):
             if used[r][c] or grid[r][c] not in tile_chars:
                 continue
-            # Expand horizontally along c
             c2 = c
             while c2 + 1 < W and not used[r][c2 + 1] and grid[r][c2 + 1] in tile_chars:
                 c2 += 1
-            # Expand vertically along r
             r2 = r
             while r2 + 1 < H and all(not used[r2 + 1][cc] and grid[r2 + 1][cc] in tile_chars for cc in range(c, c2 + 1)):
                 r2 += 1
             for rr in range(r, r2 + 1):
                 for cc in range(c, c2 + 1):
                     used[rr][cc] = True
-            # Rotate 90 deg clockwise to match 2D观赛.html PNG orientation:
-            # row r (0=top/Red/B -> H-1=bottom/Blue/A) maps to x = WIDTH - (r + pad + 1) * tw
-            # col c (0=left -> W-1=right) maps to y = (c + pad) * th
-            x = WIDTH - (r2 + 1 + pad) * tw
-            y = (c + pad) * th
+            # Exact 1:1 rotation (90 deg clockwise):
+            # row r (0=top/Red/B -> H-1=bottom/Blue/A) -> x = WIDTH - (r2 + 1) * tw
+            # col c (0=left -> W-1=right) -> y = c * th
+            x = WIDTH - (r2 + 1) * tw
+            y = c * th
             rw = (r2 - r + 1) * tw
             rh = (c2 - c + 1) * th
             rects.append([round(x, 3), round(y, 3), round(rw, 3), round(rh, 3)])
@@ -106,16 +102,15 @@ def _merge_grid_rects(grid, tile_chars):
 
 def _grid_spawns(grid):
     H, W = len(grid), len(grid[0])
-    pad = 1 if (W <= 21 and H == 33) else 0
-    tw = WIDTH / (H + 2 * pad)
-    th = HEIGHT / (W + 2 * pad)
+    tw = WIDTH / H
+    th = HEIGHT / W
     sp = {"A": [], "B": []}
     for r in range(H):
         for c in range(W):
             ch = grid[r][c]
             if ch in ("1", "2"):
-                x = round(WIDTH - (r + 0.5 + pad) * tw, 2)
-                y = round((c + 0.5 + pad) * th, 2)
+                x = round(WIDTH - (r + 0.5) * tw, 2)
+                y = round((c + 0.5) * th, 2)
                 sp["A" if ch == "1" else "B"].append([x, y])
     for side in ("A", "B"):
         sp[side].sort(key=lambda pt: pt[1])
@@ -123,7 +118,7 @@ def _grid_spawns(grid):
             idxs = [0, len(sp[side]) // 2, len(sp[side]) - 1]
             sp[side] = [sp[side][i] for i in idxs]
         else:
-            sp[side] = [[2.1 if side == "A" else WIDTH - 2.1, 3.0 + 4.0 * i] for i in range(3)]
+            sp[side] = [[2.5 if side == "A" else WIDTH - 2.5, 5.5 + 5.0 * i] for i in range(3)]
     return sp
 
 
@@ -212,8 +207,8 @@ def make_match(map_id,seed,first=None):
         state["gem_state"]={"ground":[],"next_spawn":1,"spawned":0,"leader":None,"since":None}
     elif state["mode"]=="heist":
         state["heist_state"]={"safes":{
-            "A":{"pos":[3.2,HEIGHT/2],"hp":HEIST_SAFE_HP,"max_hp":HEIST_SAFE_HP},
-            "B":{"pos":[WIDTH-3.2,HEIGHT/2],"hp":HEIST_SAFE_HP,"max_hp":HEIST_SAFE_HP},
+            "A":{"pos":[4.5,HEIGHT/2],"hp":HEIST_SAFE_HP,"max_hp":HEIST_SAFE_HP},
+            "B":{"pos":[WIDTH-4.5,HEIGHT/2],"hp":HEIST_SAFE_HP,"max_hp":HEIST_SAFE_HP},
         }}
     elif state["mode"]=="hotZone":
         state["hotzone_state"]={"progress":{s:[0.0 for _ in state["geometry"]["sites"]] for s in SIDES}}
@@ -242,7 +237,7 @@ def spawn(uid, state=None):
         sp = state["geometry"].get("spawns")
         if sp and uid[0] in sp and int(uid[1]) < len(sp[uid[0]]):
             return list(sp[uid[0]][int(uid[1])])
-    return [2.1 if uid[0]=="A" else WIDTH-2.1, 3.0+4.0*int(uid[1])]
+    return [2.5 if uid[0]=="A" else WIDTH-2.5, 5.5+5.0*int(uid[1])]
 
 
 def roster_stats(hero):
@@ -464,7 +459,7 @@ def settle_gems(state,alive):
     for item in gems["ground"]:
         point=item["pos"]
         nearby=sorted((distance(u["pos"],point),uid) for uid,u in alive.items()
-                      if u["hp"]>0 and distance(u["pos"],point)<=.77)
+                      if u["hp"]>0 and distance(u["pos"],point)<=.95)
         contested=(len(nearby)>1 and nearby[0][1][0]!=nearby[1][1][0]
                    and abs(nearby[0][0]-nearby[1][0])<.025)
         if tick>=item["ready"] and nearby and not contested:
@@ -502,7 +497,7 @@ def settle_hotzone(state,alive):
     for i,pos in enumerate(sites):
         for s in SIDES:
             if hz["progress"][s][i]>=100.0: continue
-            if any(uid[0]==s and distance(u["pos"],pos)<=2.1 for uid,u in alive.items()):
+            if any(uid[0]==s and distance(u["pos"],pos)<=2.8 for uid,u in alive.items()):
                 hz["progress"][s][i]=min(100.0,round(hz["progress"][s][i]+.65,2))
     state["score"]={s:round(sum(hz["progress"][s])/max(1,len(sites))) for s in SIDES}
     done=[s for s in SIDES if all(p>=100.0 for p in hz["progress"][s])]
@@ -546,7 +541,7 @@ def settle_knockout(state,alive):
     ko=state["knockout_state"]
     ko["round_tick"]+=1
     if ko["round_tick"]>=KNOCKOUT_GAS_START:
-        ko["gas"]=min(6.0,round((ko["round_tick"]-KNOCKOUT_GAS_START)*.035,2))
+        ko["gas"]=min(9.5,round((ko["round_tick"]-KNOCKOUT_GAS_START)*.055,2))
         g=ko["gas"]
         if ko["round_tick"]%5==0:
             for uid,u in list(alive.items()):
@@ -597,17 +592,17 @@ def settle_ball(state,alive):
         u=alive[bs["carrier"]]
         side=bs["carrier"][0]
         bs["pos"]=u["pos"][:]
-        goal_pos=[WIDTH-.4,HEIGHT/2] if side=="A" else [.4,HEIGHT/2]
-        if distance(u["pos"],goal_pos)<=4.5 and line_of_fire(state,u["pos"],goal_pos):
+        goal_pos=[WIDTH-.6,HEIGHT/2] if side=="A" else [.6,HEIGHT/2]
+        if distance(u["pos"],goal_pos)<=5.8 and line_of_fire(state,u["pos"],goal_pos):
             d=max(.01,distance(u["pos"],goal_pos))
-            bs["vec"]=[(goal_pos[0]-u["pos"][0])/d*11.0,(goal_pos[1]-u["pos"][1])/d*11.0]
+            bs["vec"]=[(goal_pos[0]-u["pos"][0])/d*13.0,(goal_pos[1]-u["pos"][1])/d*13.0]
             bs["carrier"]=None
-    # Check goals
+    # Check goals (7-tile wide goal centered at y=10.5)
     bx,by=bs["pos"]
     scored=None
-    if bx>=WIDTH-1.2 and 4.5<=by<=9.5:
+    if bx>=WIDTH-1.6 and 7.0<=by<=14.0:
         scored="A"
-    elif bx<=1.2 and 4.5<=by<=9.5:
+    elif bx<=1.6 and 7.0<=by<=14.0:
         scored="B"
     if scored:
         state["score"][scored]+=1

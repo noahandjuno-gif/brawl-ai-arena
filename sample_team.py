@@ -95,16 +95,16 @@ def act(obs):
         if dest is None:
             if mode == "gemGrab":
                 ground = field.get("gems", {}).get("ground") or []
-                dest = ground[0][:2] if ground else [12.0, 7.0]
+                dest = ground[0][:2] if ground else [e.WIDTH / 2, e.HEIGHT / 2]
             elif mode == "heist":
                 dest = field["safes"]["B" if side == "A" else "A"]["pos"]
             elif mode == "brawlBall":
                 ball = field["ball"]
-                dest = ([23.0, 7.0] if side == "A" else [1.0, 7.0]) if ball["carrier"] == uid else ball["pos"]
+                dest = ([e.WIDTH - 1.0, e.HEIGHT / 2] if side == "A" else [1.0, e.HEIGHT / 2]) if ball["carrier"] == uid else ball["pos"]
             elif mode == "hotZone" and obs["geometry"]["sites"]:
                 dest = list(obs["geometry"]["sites"][int(uid[1]) % len(obs["geometry"]["sites"])])
             else:
-                dest = [12.0 + (-1.5 if side == "A" else 1.5), 3.5 + 3.5 * int(uid[1])]
+                dest = [e.WIDTH / 2 + (-2.0 if side == "A" else 2.0), 5.0 + 5.5 * int(uid[1])]
         if enemies:
             tid, rival = min(enemies, key=lambda pair: e.distance(pos, pair[1]["pos"]))
             dist = e.distance(pos, rival["pos"])
