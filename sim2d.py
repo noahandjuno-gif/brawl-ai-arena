@@ -143,6 +143,17 @@ def _grid_spawns(grid):
     return sp
 
 
+def _grid_hotzones(grid):
+    H, W = len(grid), len(grid[0])
+    tw, th = WIDTH / H, HEIGHT / W
+    pts = []
+    for r in range(H):
+        for c in range(W):
+            if grid[r][c] == "8":
+                pts.append([round(WIDTH - (r + 0.5) * tw, 2), round((c + 0.5) * th, 2)])
+    return pts
+
+
 def map_geometry(map_id):
     info=MAPS[map_id]
     sites,label=mode_settings(info)
@@ -153,6 +164,10 @@ def map_geometry(map_id):
         water=_merge_grid_rects(grid, {"W"})
         cover=_merge_grid_rects(grid, {"G"})
         spawns=_grid_spawns(grid)
+        if info["mode"]=="hotZone":
+            hz_pts=_grid_hotzones(grid)
+            if hz_pts:
+                sites=hz_pts
         return {"walls":walls,"water":water,"cover":cover,"sites":sites,"mine":mine,
                 "spawns":spawns,"real_grid":True,"variant":label,"lanes":info["lanes"]}
     seed=int.from_bytes(hashlib.blake2s(map_id.encode(),digest_size=4).digest(),"big")
@@ -221,15 +236,15 @@ def make_match(map_id,seed,first=None):
         "map_image":MAPS[map_id].get("image"),
         "mode":MAPS[map_id]["mode"],"seed":seed,"first":first,"geometry":map_geometry(map_id),
         "revision":0,"phase":"draft","round":0,"tick":0,"bans":[],"picks":{s:[] for s in SIDES},
-        "units":{},"bullets":[],"zones":[],"score":dict.fromkeys(SIDES,0),"kills":dict.fromkeys(SIDES,0),
+        "units":{},"bullets":[],"zones":[],"summons":[],"score":dict.fromkeys(SIDES,0),"kills":dict.fromkeys(SIDES,0),
         "pending":{},"draft":[],"turns":[],"winner":None,"reason":None,
     }
     if state["mode"]=="gemGrab":
         state["gem_state"]={"ground":[],"next_spawn":1,"spawned":0,"leader":None,"since":None}
     elif state["mode"]=="heist":
         state["heist_state"]={"safes":{
-            "A":{"pos":[4.5,HEIGHT/2],"hp":HEIST_SAFE_HP,"max_hp":HEIST_SAFE_HP},
-            "B":{"pos":[WIDTH-4.5,HEIGHT/2],"hp":HEIST_SAFE_HP,"max_hp":HEIST_SAFE_HP},
+            "A":{"pos":[4.5,HEIGHT/2],"hp":HEIST_SAFE_HP,"max_hp":HEIST_SAFE_HP,"shield_until":0,"thresholds":[0.75,0.50,0.25]},
+            "B":{"pos":[WIDTH-4.5,HEIGHT/2],"hp":HEIST_SAFE_HP,"max_hp":HEIST_SAFE_HP,"shield_until":0,"thresholds":[0.75,0.50,0.25]},
         }}
     elif state["mode"]=="hotZone":
         state["hotzone_state"]={"progress":{s:[0.0 for _ in state["geometry"]["sites"]] for s in SIDES}}
@@ -546,6 +561,26 @@ def settle_gems(state,alive):
         finish_match(state,winner,"gem_time_limit" if winner else "draw")
 
 
+def damage_safe(state, side, amount, tick):
+    """Apply damage to Heist safe with authentic 75%/50%/25% brief invulnerability shields."""
+    if state["mode"]!="heist" or amount<=0:
+        return 0
+    safe=state["heist_state"]["safes"][side]
+    if safe["hp"]<=0 or tick<safe.get("shield_until",0):
+        return 0
+    old_hp=safe["hp"]
+    new_hp=max(0,old_hp-round(amount))
+    thresholds=safe.setdefault("thresholds",[0.75,0.50,0.25])
+    if thresholds:
+        thresh_hp=round(safe["max_hp"]*thresholds[0])
+        if old_hp>thresh_hp and new_hp<=thresh_hp:
+            new_hp=thresh_hp
+            thresholds.pop(0)
+            safe["shield_until"]=tick+12  # 2.4s invulnerability shield per 25% milestone
+    safe["hp"]=new_hp
+    return old_hp-new_hp
+
+
 def settle_heist(state):
     safes=state["heist_state"]["safes"]
     state["score"]={s:round(safes[s]["hp"]/safes[s]["max_hp"]*100) for s in SIDES}
@@ -580,7 +615,8 @@ def settle_hotzone(state,alive):
 def settle_bounty(state,alive):
     bs=state["bounty_state"]["blue_star"]
     if bs["holder"] is None:
-        nearby=sorted((distance(u["pos"],bs["pos"]),uid) for uid,u in alive.items() if distance(u["pos"],bs["pos"])<=.85)
+        nearby=sorted((distance(u["pos"],bs["pos"]),uid) for uid,u in alive.items()
+                      if distance(u["pos"],bs["pos"])<=.85 and not (uid==bs.get("kick_ignore") and state["tick"]<bs.get("kick_until",0)))
         if nearby:
             picker=nearby[0][1]
             bs["holder"]=picker[0]
@@ -598,6 +634,7 @@ def settle_bounty(state,alive):
 def reset_positions(state):
     state["bullets"]=[]
     state["zones"]=[]
+    state["summons"]=[]
     for uid,u in state["units"].items():
         u.update(pos=spawn(uid,state),vel=[0.0,0.0],hp=roster_stats(u["hero"])[0],ammo=max_ammo(u["hero"]),reload_tick=0,next_fire=0,
                  revive=None,shield_until=0,slow_until=0,stun_until=0,mute_until=0,speed_until=0,
@@ -655,19 +692,15 @@ def settle_ball(state,alive):
         else:
             bs["pos"]=[round(nx,3),round(ny,3)]
             bs["vec"]=[bs["vec"][0]*.84,bs["vec"][1]*.84]
-        nearby=sorted((distance(u["pos"],bs["pos"]),uid) for uid,u in alive.items() if distance(u["pos"],bs["pos"])<=.85)
+        nearby=sorted((distance(u["pos"],bs["pos"]),uid) for uid,u in alive.items()
+                      if distance(u["pos"],bs["pos"])<=.85 and not (uid==bs.get("kick_ignore") and state["tick"]<bs.get("kick_until",0)))
         if nearby:
             bs["carrier"]=nearby[0][1]
             bs["vec"]=[0.0,0.0]
     if bs["carrier"]:
         u=alive[bs["carrier"]]
-        side=bs["carrier"][0]
         bs["pos"]=u["pos"][:]
-        goal_pos=[WIDTH-.6,HEIGHT/2] if side=="A" else [.6,HEIGHT/2]
-        if distance(u["pos"],goal_pos)<=5.8 and line_of_fire(state,u["pos"],goal_pos):
-            d=max(.01,distance(u["pos"],goal_pos))
-            bs["vec"]=[(goal_pos[0]-u["pos"][0])/d*13.0,(goal_pos[1]-u["pos"][1])/d*13.0]
-            bs["carrier"]=None
+        # Kicking / shooting requires explicit player fire+ammo (or Super) in combat_tick!
     # Check goals (7-tile wide goal centered at y=10.5)
     bx,by=bs["pos"]
     scored=None
@@ -829,6 +862,32 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
                             "over_wall":False,"pierce":u["hero"]=="gale","bounces":0,"hit":[],"is_super":True,"hyper":h_mult>1.0,
                             "super_cc":u["hero"]})
         return
+    if u["hero"]=="ruby":
+        # Ruby Super: anti-mobility root field (3.4 tiles, 3.6s) + initial impact dmg
+        impact=advance(u["pos"],aim,min(reach,distance(u["pos"],aim)))
+        add_zone(state, impact, 3.4*h_mult, side, "root", tick+round(18*h_mult), 0, uid)
+        for eid,enemy in alive.items():
+            if eid[0]!=side and distance(impact,enemy["pos"])<=3.4*h_mult:
+                hits[eid]=hits.get(eid,0)+round(damage*0.85)
+                enemy["root_until"]=max(enemy.get("root_until",0),tick+8)
+        return
+    if u["hero"] in ("nita","jessie","penny"):
+        # Authentic persistent summons (Bruce bear, Scrappy turret, Old Lobber mortar)
+        impact=advance(u["pos"],aim,min(reach*0.95,distance(u["pos"],aim)))
+        impact=[max(RADIUS,min(bound-RADIUS,c)) for c,bound in zip(impact,(WIDTH,HEIGHT))]
+        # Each hero keeps at most 1 active summon
+        state["summons"]=[sm for sm in state.get("summons",[]) if sm.get("owner")!=uid]
+        if u["hero"]=="nita":
+            sm={"kind":"bear","side":side,"owner":uid,"pos":impact,"hp":round(8000*h_mult),"max_hp":round(8000*h_mult),
+                "speed":2.4,"range":1.5,"dmg":round(800*h_mult),"cd":3,"next_atk":tick+2,"over_wall":False}
+        elif u["hero"]=="jessie":
+            sm={"kind":"turret","side":side,"owner":uid,"pos":impact,"hp":round(6600*h_mult),"max_hp":round(6600*h_mult),
+                "speed":0.0,"range":8.0,"dmg":round(520*h_mult),"cd":2,"next_atk":tick+2,"over_wall":False}
+        else:
+            sm={"kind":"mortar","side":side,"owner":uid,"pos":impact,"hp":round(5600*h_mult),"max_hp":round(5600*h_mult),
+                "speed":0.0,"range":11.0,"dmg":round(2400*h_mult),"cd":12,"next_atk":tick+5,"over_wall":True}
+        state.setdefault("summons",[]).append(sm)
+        return
     if u["hero"]=="doug":
         # Doug Super: hot-dog revive mark on self or lowest-HP nearby ally (5.0s)
         cands=[(ally["hp"]/max(1,roster_stats(ally["hero"])[0]),oid,ally) for oid,ally in alive.items()
@@ -896,7 +955,7 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
     if state["mode"]=="heist":
         esafe=state["heist_state"]["safes"][other(side)]
         if distance(impact,esafe["pos"])<=2.4*h_mult:
-            esafe["hp"]=max(0,esafe["hp"]-round(damage*1.5))
+            damage_safe(state, other(side), round(damage*1.5), tick)
     for eid,enemy in alive.items():
         if eid[0]!=side and distance(impact,enemy["pos"])<=2.1*h_mult:
             hits[eid]=hits.get(eid,0)+round(damage*(1.35 if stype=="summon" else 1.5))
@@ -953,8 +1012,12 @@ def _spawn_shot(state, uid, u, aim, alive, bullets, tick, hits=None, full_ammo_s
             add_charge(u, 26)
         return
     if "ally_heal" in mechs:
+        # Ruby & Rey can ONLY heal each other (partner synergy); other healers heal any injured ally
+        partner_only = {"ruby": "rey", "rey": "ruby"}.get(u["hero"])
         damaged=[(o["hp"]/roster_stats(o["hero"])[0],oid,o) for oid,o in alive.items()
-                 if oid[0]==uid[0] and oid!=uid and o["hp"]<roster_stats(o["hero"])[0] and distance(u["pos"],o["pos"])<=reach]
+                 if oid[0]==uid[0] and oid!=uid and o["hp"]<roster_stats(o["hero"])[0]
+                 and distance(u["pos"],o["pos"])<=reach
+                 and (partner_only is None or o["hero"]==partner_only)]
         if damaged:
             _,oid,ally=min(damaged)
             ahp=roster_stats(ally["hero"])[0]
@@ -962,6 +1025,18 @@ def _spawn_shot(state, uid, u, aim, alive, bullets, tick, hits=None, full_ammo_s
     d=distance(u["pos"],aim)
     if d<.03: return
     direction=[(aim[i]-u["pos"][i])/d for i in range(2)]
+    # Colt authentic 6-bullet burst (6 x 720 = 4320 max burst, staggered along firing vector)
+    if u["hero"]=="colt":
+        per_bullet=round(720*(damage/max(1,roster_stats("colt")[3])))
+        for bi in range(6):
+            stagger=bi*0.42
+            bx=max(0.0,min(WIDTH,u["pos"][0]-direction[0]*stagger))
+            by=max(0.0,min(HEIGHT,u["pos"][1]-direction[1]*stagger))
+            bullets.append({"pos":[bx,by],"origin":u["pos"][:],"vec":direction,"left":reach+stagger,"reach":reach,"speed":speed,
+                            "damage":per_bullet,"side":uid[0],"owner":uid,"hero":"colt",
+                            "over_wall":False,"pierce":False,"bounces":0,"hit":[],"is_super":False,"hyper":is_hyper,
+                            "bea_super_shot":False,"aoe_r":0.0,"spawn_zone":None,"knockback":0.0,"charge_gain":5})
+        return
     # Ground-zone & true AOE splash metadata for throwers/zone-creators
     aoe_r=0.0
     spawn_zone=None
@@ -1046,6 +1121,10 @@ def combat_tick(state,actions):
             for oid,ally in alive.items():
                 if oid[0]==zside and distance(ally["pos"],zpos)<=zr:
                     ally["stealth_until"]=max(ally.get("stealth_until",0),tick+3)
+        elif zk=="root":
+            for eid,enemy in alive.items():
+                if eid[0]!=zside and distance(enemy["pos"],zpos)<=zr:
+                    enemy["root_until"]=max(enemy.get("root_until",0),tick+3)
         if tick%5==0 and zdps>0:
             if zk in ("damage","slow_damage","heal_damage"):
                 for eid,enemy in alive.items():
@@ -1061,7 +1140,7 @@ def combat_tick(state,actions):
                 if state["mode"]=="heist":
                     esafe=state["heist_state"]["safes"][other(zside)]
                     if distance(esafe["pos"],zpos)<=zr+0.85:
-                        esafe["hp"]=max(0,esafe["hp"]-round(zdps*0.5))
+                        damage_safe(state, other(zside), round(zdps*0.5), tick)
             if zk in ("heal","heal_damage"):
                 for oid,ally in alive.items():
                     if oid[0]==zside and distance(ally["pos"],zpos)<=zr:
@@ -1069,6 +1148,42 @@ def combat_tick(state,actions):
                         ally["hp"]=min(ahp,ally["hp"]+zdps)
     state["zones"]=active_zones
     bullets=state["bullets"]
+    # Step persistent summons (Nita bear, Jessie turret, Penny mortar)
+    active_summons=[sm for sm in state.get("summons",[]) if sm["hp"]>0]
+    for sm in active_summons:
+        sside=sm["side"]
+        enemies=[(eid,e) for eid,e in alive.items() if eid[0]!=sside and is_detected(state,eid,sside)]
+        target_pt=None
+        target_eid=None
+        if enemies:
+            target_eid,te=min(enemies,key=lambda p:distance(sm["pos"],p[1]["pos"]))
+            target_pt=te["pos"]
+        elif state["mode"]=="heist":
+            target_pt=state["heist_state"]["safes"][other(sside)]["pos"]
+        if target_pt is not None:
+            dist_t=distance(sm["pos"],target_pt)
+            if sm["speed"]>0 and dist_t>sm["range"]*0.85:
+                nxt=advance(sm["pos"],target_pt,sm["speed"]*DT)
+                nxt=[max(RADIUS,min(bound-RADIUS,c)) for c,bound in zip(nxt,(WIDTH,HEIGHT))]
+                if can_move(state,sm["pos"],nxt):
+                    sm["pos"]=[round(c,3) for c in nxt]
+                dist_t=distance(sm["pos"],target_pt)
+            if dist_t<=sm["range"] and tick>=sm["next_atk"]:
+                sm["next_atk"]=tick+sm["cd"]
+                if sm["kind"]=="bear":
+                    if target_eid:
+                        hits[target_eid]=hits.get(target_eid,0)+sm["dmg"]
+                    elif state["mode"]=="heist":
+                        damage_safe(state,other(sside),sm["dmg"],tick)
+                else:
+                    d=max(.03,dist_t)
+                    vec=[(target_pt[i]-sm["pos"][i])/d for i in range(2)]
+                    bullets.append({"pos":sm["pos"][:],"origin":sm["pos"][:],"vec":vec,"left":min(sm["range"],dist_t+.5),
+                                    "reach":sm["range"],"speed":14.0 if sm["kind"]=="turret" else 8.0,
+                                    "damage":sm["dmg"],"side":sside,"owner":sm["owner"],"hero":sm["kind"],
+                                    "over_wall":sm["over_wall"],"pierce":False,"bounces":0,"hit":[],
+                                    "is_super":True,"hyper":False,"aoe_r":1.4 if sm["kind"]=="mortar" else 0.0})
+    state["summons"]=active_summons
     for uid,u in alive.items():
         # Expire timed marks & trigger Kaze delayed explosion mark
         umarks=u.get("marks")
@@ -1097,15 +1212,40 @@ def combat_tick(state,actions):
             continue
         order=actions.get(uid,{})
         target=order.get("target")
-        aim=alive[target]["pos"] if target in alive else order.get("aim_at")
-        # Explicit Hypercharge activation
+        # Vision anti-cheat: target tracking ONLY works if target is actually visible to uid's side!
+        aim=alive[target]["pos"] if (target in alive and is_detected(state,target,uid[0])) else order.get("aim_at")
+        # Explicit Hypercharge activation (player/AI chooses exact timing independently)
         if order.get("hyper") and u.get("hyper",0)>=100 and u.get("hyper_until",0)<=tick:
             activate_hyper(u, tick)
         # Explicit Gadget activation (with Gadget Buffy)
         if order.get("gadget") and tick>=u.get("gadget_cd",0):
             activate_gadget(state, uid, u, aim or order.get("move_to") or u["pos"], alive, hits, tick)
-        # Muted units (Otis Super) cannot fire or cast Super
+        # Muted units (Otis Super) cannot fire, kick ball, or cast Super
         if u.get("mute_until",0)>tick:
+            continue
+        # Brawl Ball authentic kicking: carrier must explicitly fire with ammo (>=1) or full Super
+        if state["mode"]=="brawlBall" and state["ball_state"].get("carrier")==uid:
+            if order.get("fire") and aim is not None and distance(u["pos"],aim)>=.03:
+                d=distance(u["pos"],aim)
+                if u.get("super",0)>=100:
+                    # Super kick: consumes Super (not ammo), faster & breaks walls along path
+                    u["super"]=0
+                    u["last_combat_tick"]=tick
+                    break_terrain(state,advance(u["pos"],aim,min(4.5,d)),1.8)
+                    state["ball_state"]["vec"]=[(aim[0]-u["pos"][0])/d*16.0,(aim[1]-u["pos"][1])/d*16.0]
+                    state["ball_state"]["carrier"]=None
+                    state["ball_state"]["kick_ignore"]=uid
+                    state["ball_state"]["kick_until"]=tick+3
+                elif u["ammo"]>=1 and tick>=u["next_fire"]:
+                    # Normal kick: consumes 1 ammo!
+                    if u["ammo"]==cap_ammo: u["reload_tick"]=tick+reload_ticks(u["hero"])
+                    u["ammo"]-=1
+                    u["next_fire"]=tick+3
+                    u["last_combat_tick"]=tick
+                    state["ball_state"]["vec"]=[(aim[0]-u["pos"][0])/d*12.5,(aim[1]-u["pos"][1])/d*12.5]
+                    state["ball_state"]["carrier"]=None
+                    state["ball_state"]["kick_ignore"]=uid
+                    state["ball_state"]["kick_until"]=tick+3
             continue
         if u.get("super",0)>=100 and u.get("pending_shot") is None:
             stype=hero_super(u["hero"])
@@ -1120,9 +1260,6 @@ def combat_tick(state,actions):
                 should_super=True
                 super_aim=aim
             if should_super:
-                # Auto-pop Hypercharge if full when unleashing Super (seamless synergy)
-                if u.get("hyper",0)>=100 and u.get("hyper_until",0)<=tick:
-                    activate_hyper(u, tick)
                 u["last_combat_tick"]=tick
                 activate_super(state,uid,u,super_aim,alive,hits,bullets,tick)
         if not order.get("fire") or tick<u["next_fire"] or not u["ammo"] or u.get("pending_shot") is not None:
@@ -1160,19 +1297,26 @@ def combat_tick(state,actions):
             if when is not None and when<first:
                 first,hit_safe=when,other(b["side"])
         hit_radius=RADIUS+(0.15 if b.get("hyper") else 0.0)
+        hit_summon=None
         for uid,u in alive.items():
             if uid[0]==b["side"] or uid in already: continue
             # Cosmo magnet mark expands friendly projectile hit radius (+0.35 tiles)
             u_rad=hit_radius+(0.35 if "cosmo" in u.get("marks",{}) else 0.0)
             when=circle_t(a,z,u["pos"],radius=u_rad)
             if when is not None and when<first:
-                first,target,hit_safe=when,uid,None
-        if hit_safe:
-            esafe=state["heist_state"]["safes"][hit_safe]
-            esafe["hp"]=max(0,esafe["hp"]-round(b["damage"]))
+                first,target,hit_safe,hit_summon=when,uid,None,None
+        for sm in state.get("summons",[]):
+            if sm["side"]==b["side"] or sm["hp"]<=0: continue
+            when=circle_t(a,z,sm["pos"],radius=hit_radius)
+            if when is not None and when<first:
+                first,target,hit_safe,hit_summon=when,None,None,sm
+        if hit_summon is not None:
+            hit_summon["hp"]=max(0,hit_summon["hp"]-round(b["damage"]))
+        elif hit_safe:
+            dealt_safe=damage_safe(state, hit_safe, round(b["damage"]), tick)
             owner=alive.get(b.get("owner"))
-            if owner and not b.get("is_super"):
-                add_charge(owner, 18)
+            if owner and not b.get("is_super") and dealt_safe>0:
+                add_charge(owner, b.get("charge_gain", 18))
         elif target:
             dmg=b["damage"]
             bmechs=hero_mechs(b["hero"]) if b.get("hero") in ROSTER else set()
@@ -1238,7 +1382,7 @@ def combat_tick(state,actions):
                 t_unit["reveal_until"]=max(t_unit.get("reveal_until",0),tick+REVEAL_TICKS)
             if owner:
                 if not b.get("is_super"):
-                    add_charge(owner, 26)
+                    add_charge(owner, b.get("charge_gain", 26))
                     if owner["hero"]=="bea" and not b.get("bea_super_shot"):
                         owner["bea_charged"]=True
                 if "lifesteal" in bmechs:
@@ -1434,6 +1578,7 @@ def frame(state, viewer_side=None):
             "active_site":active_site(state),**extra,
             "walls":state["geometry"]["walls"],"cover":state["geometry"]["cover"],
             "zones":state.get("zones",[]),
+            "summons":[dict(sm) for sm in state.get("summons",[]) if sm["hp"]>0],
             "units":units_out,
             "bullets":[[round(b["pos"][0],2),round(b["pos"][1],2),b["side"],round(b["vec"][0],3),round(b["vec"][1],3),round(b["speed"],2),round(b["left"],2)] for b in state["bullets"]]}
 
@@ -1475,13 +1620,23 @@ def can_submit(state,side):
     return draft_actor(state)[0]==side if state["phase"]=="draft" else state["phase"]=="battle" and side not in state["pending"]
 
 
+def mode_time_limit_ticks(mode):
+    if mode=="gemGrab": return GEM_LIMIT
+    if mode=="heist": return HEIST_LIMIT
+    if mode=="hotZone": return HOTZONE_LIMIT
+    if mode=="brawlBall": return BALL_LIMIT
+    if mode=="bounty": return BOUNTY_LIMIT
+    if mode=="knockout": return KNOCKOUT_ROUND_LIMIT*3
+    return TICK_LIMIT
+
+
 def observation(state,side):
     actor,kind=draft_actor(state)
     is_gem=state["mode"]=="gemGrab"
     return {"protocol":PROTOCOL,"balance":state.get("balance"),"map":state["map"],"map_name":state["map_name"],"map_image":state.get("map_image"),"geometry":state["geometry"],
             "revision":state["revision"],"phase":state["phase"],"round":state["round"],"you":side,
             "first":state["first"],"mode":state["mode"],"goal":GEM_GOAL if is_gem else GOAL,"world":[WIDTH,HEIGHT],
-            "seconds_per_submission":DT*STEP_TICKS,"time_limit":DT*(GEM_LIMIT if is_gem else TICK_LIMIT),
+            "seconds_per_submission":DT*STEP_TICKS,"time_limit":round(DT*mode_time_limit_ticks(state["mode"]),1),
             "role":"coach" if actor else "player" if state["phase"]=="battle" else None,
             "coach_turn":actor,"draft_action":kind,"can_submit":can_submit(state,side),
             "bans":state["bans"],"picks":state["picks"],"draft":state["draft"],"available":available(state) if actor else [],

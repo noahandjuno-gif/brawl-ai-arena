@@ -656,12 +656,24 @@ def orders(state, side, weights):
         # 1. Real-time bullet dodging takes priority when a projectile threatens us
         evade = dodge_vector(state, pos, side, hero, w["dodge"])
 
-        # 2. Target selection with low-HP finish & objective-carrier focus
-        opponents = [
-            (tid, target) for tid, target in enemy
-            if e.distance(pos, target["pos"]) <= reach * 1.04 and e.line_of_fire(state, pos, target["pos"], hero)
-        ]
-        if opponents:
+        # 2. Brawl Ball carrier logic: explicitly shoot at goal (costs ammo or Super), otherwise dribble
+        if state["mode"] == "brawlBall" and ball_carrier == uid:
+            goal_pos = [e.WIDTH - .6, e.HEIGHT / 2] if side == "A" else [.6, e.HEIGHT / 2]
+            can_shoot = e.distance(pos, goal_pos) <= 6.5 and (e.line_of_fire(state, pos, goal_pos) or unit.get("super", 0) >= 100)
+            if can_shoot and (unit["ammo"] >= 1 or unit.get("super", 0) >= 100):
+                action = {"aim_at": goal_pos, "fire": True}
+            else:
+                action = {"fire": False}
+            opponents = []
+        # 2b. Target selection with low-HP finish & objective-carrier focus
+        else:
+            opponents = [
+                (tid, target) for tid, target in enemy
+                if e.distance(pos, target["pos"]) <= reach * 1.04 and e.line_of_fire(state, pos, target["pos"], hero)
+            ]
+        if state["mode"] == "brawlBall" and ball_carrier == uid:
+            pass
+        elif opponents:
             def threat_key(pair):
                 tid, t = pair
                 thp = e.roster_stats(t["hero"])[0]

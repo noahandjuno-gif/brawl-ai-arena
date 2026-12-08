@@ -359,6 +359,7 @@ function draw(time){
    heal:['#4ade8038','#4ade80'],
    damage_buff:['#a855f738','#c084fc'],
    stealth:['#facc1528','#fde047'],
+   root:['#f43f5e38','#fb7185'],
  };
  for(const z of frame.zones||[]){
    const [fill,stroke]=zonePalette[z.kind]||['#ffffff24','#ffffff88'];
@@ -367,6 +368,18 @@ function draw(time){
    ctx.strokeStyle=stroke;ctx.lineWidth=.08;ctx.setLineDash([.22,.14]);ctx.stroke();ctx.setLineDash([]);
  }
  for(const b of frame.bullets)circle(b[0],b[1],.14,teams[b[2]]);
+ // Render persistent summons (Nita bear, Jessie turret, Penny mortar)
+ for(const sm of frame.summons||[]){
+   if(sm.hp<=0)continue;
+   const [sx,sy]=sm.pos, sc=teams[sm.side]||'#fff', sr=.44;
+   circle(sx,sy,sr,sc+'cc');
+   ctx.beginPath();ctx.arc(sx,sy,sr,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=.08;ctx.stroke();
+   const icon=sm.kind==='bear'?'熊':sm.kind==='turret'?'塔':'炮';
+   ctx.fillStyle='#102024';ctx.font='bold .40px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(icon,sx,sy);
+   const pct=Math.max(0,Math.min(1,sm.hp/Math.max(1,sm.max_hp||sm.hp)));
+   ctx.fillStyle='#0d1719cc';ctx.fillRect(sx-.45,sy+sr+.06,.90,.12);
+   ctx.fillStyle=sc;ctx.fillRect(sx-.45,sy+sr+.06,.90*pct,.12);
+ }
  for(const [id,unit] of Object.entries(frame.units)){
    if(unit.hp<=0)continue;
    const following=next?.units[id];
