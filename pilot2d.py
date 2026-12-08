@@ -713,7 +713,26 @@ def orders(state, side, weights):
             scout_pt = scout_bush_aim(state, pos, reach, hero, side, w["scout"])
             action = {"aim_at": scout_pt, "fire": True} if scout_pt else {"fire": False}
 
-        result[uid] = {"move_to": list(waypoint(state, pos, destination, hero)), **action}
+        # 3. Gadget & Hypercharge activation (with Buffies)
+        tick = state["tick"]
+        use_hyper = bool(unit.get("hyper", 0) >= 100 and unit.get("hyper_until", 0) <= tick and (opponents or action.get("fire")))
+        use_gadget = False
+        if tick >= unit.get("gadget_cd", 0):
+            gtype, _ = e.hero_gadget(hero)
+            near_enemy_d = min((e.distance(pos, t["pos"]) for _, t in enemy), default=99.0)
+            if gtype in ("heal", "shield") and unit["hp"] < hp * .62:
+                use_gadget = True
+            elif gtype == "cc" and near_enemy_d <= 3.5:
+                use_gadget = True
+            elif gtype == "dash" and (unit["hp"] < hp * .48 or (opponents and near_enemy_d <= 4.5)):
+                use_gadget = True
+            elif gtype == "boost" and unit["ammo"] <= 1 and (opponents or action.get("fire")):
+                use_gadget = True
+            elif gtype == "wallbreak" and near_enemy_d <= 6.5 and action.get("fire"):
+                use_gadget = True
+
+        result[uid] = {"move_to": list(waypoint(state, pos, destination, hero)), **action,
+                       "gadget": use_gadget, "hyper": use_hyper}
     return result
 
 

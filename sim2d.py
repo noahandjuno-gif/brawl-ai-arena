@@ -29,7 +29,28 @@ WALL_BREAKERS = {"colt", "brock", "shelly", "piper", "dynamike", "grom", "frank"
 DATA = json.loads(Path(__file__).with_name("data2d.json").read_text(encoding="utf-8"))
 MAPS = DATA["maps"]
 ROSTER = DATA["heroes"]
-BALANCE = DATA["calibration"] + "-v4.1-33x21"
+BALANCE = DATA["calibration"]
+REGEN_DELAY_TICKS = 15  # 3.0s out of combat before natural HP regeneration
+SINGLE_AMMO_HEROES = {"carl", "charlie", "bea", "bonnie", "hank", "angelo"}
+DOUBLE_AMMO_HEROES = {"lily", "lumi"}
+CHARGE_HEROES = {"hank", "angelo"}  # charging blocks natural HP regen
+HYPER_BASE_TICKS, HYPER_BUFFY_EXTRA_TICKS = 25, 7  # 5.0s + 1.4s Hyper Buffy = 6.4s
+# Authentic mechanic calibrations:
+# (effective_reload_sec, windup_ticks, root_on_windup, max_pspd, dmg_cap)
+HERO_TUNING = {
+    "frank":     (1.0,  3, True,  15.0, 2320),  # self-root hammer windup (scales faster at low HP)
+    "hank":      (0.6, 12, False, 10.0, 4200),  # 2.4s full bubble charge -> 4200 dmg, 1 ammo, no regen while charging
+    "angelo":    (0.8, 10, False, 14.0, 4000),  # 2.0s full bow charge -> 4000 dmg, 1 ammo, no regen while charging
+    "bibi":      (1.2,  2, False, 12.0, 2600),  # delayed bat swing
+    "ash":       (1.4,  2, False, 14.0, 2200),  # delayed broom swing
+    "trunk":     (1.4,  2, False, 12.0, 2200),  # brief windup spin
+    "amber":     (1.6,  0, False, 11.7, 2250),  # fuel bar burst cadence
+    "nori":      (1.3,  1, False, 13.3, 1720),  # slash/rod charge cadence
+    "ziggy":     (1.8,  3, False,  8.5, 2000),  # delayed ground lightning (dodgeable!)
+    "moe":       (1.6,  0, False,  9.3, 2400),  # realistic stone + partial split average
+    "spike":     (2.0,  0, False,  7.5, 2450),  # realistic cactus + partial spikes
+    "nani":      (1.8,  0, False, 12.0, 2650),  # realistic partial orb convergence
+}
 # Fallback projectile speed and interval for this arena's single-shot model.
 ROLE_TIMING = {
     "Tank": (12,.64), "Marksman": (19,.90), "Assassin": (15,.66),
@@ -244,8 +265,46 @@ def roster_stats(hero):
     profile=ROSTER[hero]
     stats=profile["stats"]
     class_speed,interval=ROLE_TIMING[profile["role"]]
-    return (stats["health"],stats["speed"],max(1.05,stats["range"]),stats["damage_proxy"],
-            max(5,stats["projectile_speed"] or class_speed),interval)
+    tuning=HERO_TUNING.get(hero)
+    dmg=min(stats["damage_proxy"], tuning[4]) if tuning else stats["damage_proxy"]
+    raw_pspd=stats["projectile_speed"] or class_speed
+    pspd=min(raw_pspd, tuning[3]) if tuning else min(22.0, raw_pspd)
+    return (stats["health"],stats["speed"],max(1.05,stats["range"]),dmg,
+            max(5.0,pspd),interval)
+
+
+def max_ammo(hero):
+    if hero in ROSTER and "ammo_max" in ROSTER[hero]:
+        return ROSTER[hero]["ammo_max"]
+    if hero in ("max", "brock"): return 4
+    if hero in SINGLE_AMMO_HEROES: return 1
+    if hero in DOUBLE_AMMO_HEROES: return 2
+    return 3
+
+
+def hero_sp(hero):
+    return ROSTER[hero].get("star_power", {}).get("type", "damage_aura")
+
+
+def hero_gadget(hero):
+    g = ROSTER[hero].get("gadget", {})
+    return g.get("type", "boost"), float(g.get("cooldown", 14.0))
+
+
+def add_charge(u, gain):
+    u["super"] = min(100, round(u.get("super", 0) + gain, 2))
+    u["hyper"] = min(100, round(u.get("hyper", 0) + gain * 0.42, 2))
+
+
+def hero_windup(hero, hp, max_hp):
+    tuning=HERO_TUNING.get(hero)
+    if not tuning or tuning[1]<=0:
+        return 0, False
+    wt, root=tuning[1], tuning[2]
+    if hero=="frank":
+        ratio=hp/max(1,max_hp)
+        wt=1 if ratio<0.40 else 2 if ratio<0.70 else 3
+    return wt, root
 
 
 def hero_mechs(hero):
@@ -258,10 +317,12 @@ def hero_super(hero):
 
 def init_unit(uid, name, mode, state=None):
     u = {"hero": name, "pos": spawn(uid, state), "vel": [0.0, 0.0], "hp": roster_stats(name)[0],
-         "ammo": 3, "reload_tick": 0, "next_fire": 0, "revive": None,
+         "ammo": max_ammo(name), "reload_tick": 0, "next_fire": 0, "revive": None,
          "super": 100 if "start_charged" in hero_mechs(name) else 0,
+         "hyper": 0, "hyper_until": 0, "gadget_cd": 0, "boost_until": 0, "bea_charged": False,
          "shield_until": 0, "slow_until": 0, "poison_ticks": 0, "poison_dmg": 0,
-         "reveal_until": 0, "stealth_until": 0}
+         "reveal_until": 0, "stealth_until": 0,
+         "root_until": 0, "last_combat_tick": 0, "pending_shot": None}
     if mode == "gemGrab":
         u["gems"] = 0
     elif mode == "bounty":
@@ -270,8 +331,11 @@ def init_unit(uid, name, mode, state=None):
 
 
 def reload_ticks(hero):
-    # Rapid-fire and contact archetypes share this arena's three-ammo abstraction.
-    return max(3,math.ceil(ROSTER[hero]["stats"]["reload"]/DT))
+    tuning=HERO_TUNING.get(hero)
+    rel=tuning[0] if tuning else ROSTER[hero]["stats"]["reload"]
+    if hero_sp(hero)=="extra_ammo":
+        rel*=0.90  # Star Power + Star Buffy (+10% reload speed)
+    return max(3,math.ceil(rel/DT))
 
 
 def draft_move(state,side,hero):
@@ -350,7 +414,7 @@ def is_detected(state,uid,observer_side):
     if inside_cover(state,u["pos"]):
         if u.get("reveal_until",0)>tick:
             return True
-        return any(distance(u["pos"],o["pos"])<=BUSH_REVEAL_DIST for o in observers)
+        return any(distance(u["pos"],o["pos"])<=(BUSH_REVEAL_DIST+(1.0 if hero_sp(o["hero"])=="range_focus" else 0.0)) for o in observers)
     return True
 
 
@@ -394,8 +458,8 @@ def validate_orders(state,side,orders):
         raise ValueError("actions 必须是按本方 A0–A2 或 B0–B2 编号登记的对象。")
     result={}
     for uid,action in orders.items():
-        if not isinstance(action,dict) or set(action)-{"move_to","aim_at","target","fire"}:
-            raise ValueError(uid+" 指令只支持 move_to、aim_at、target、fire。")
+        if not isinstance(action,dict) or set(action)-{"move_to","aim_at","target","fire","gadget","hyper"}:
+            raise ValueError(uid+" 指令只支持 move_to、aim_at、target、fire、gadget、hyper。")
         fresh={}
         for field in ("move_to","aim_at"):
             if field in action: fresh[field]=clean_point(action[field])
@@ -405,9 +469,10 @@ def validate_orders(state,side,orders):
             if not isinstance(action["target"],str) or action["target"] not in unit_ids(other(side)):
                 raise ValueError(uid+" 的跟踪目标必须是敌方单位编号。")
             fresh["target"]=action["target"]
-        if "fire" in action and type(action["fire"]) is not bool:
-            raise ValueError(uid+" 的 fire 需要 true 或 false。")
-        fresh["fire"]=action.get("fire",False)
+        for bfield in ("fire","gadget","hyper"):
+            if bfield in action and type(action[bfield]) is not bool:
+                raise ValueError(uid+f" 的 {bfield} 需要 true 或 false。")
+            fresh[bfield]=action.get(bfield,False)
         if fresh["fire"] and "aim_at" not in fresh and "target" not in fresh:
             raise ValueError(uid+" 开火需要 aim_at 或 target。")
         result[uid]=fresh
@@ -531,8 +596,10 @@ def settle_bounty(state,alive):
 def reset_positions(state):
     state["bullets"]=[]
     for uid,u in state["units"].items():
-        u.update(pos=spawn(uid,state),vel=[0.0,0.0],hp=roster_stats(u["hero"])[0],ammo=3,reload_tick=0,next_fire=0,
-                 revive=None,shield_until=0,slow_until=0,poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0)
+        u.update(pos=spawn(uid,state),vel=[0.0,0.0],hp=roster_stats(u["hero"])[0],ammo=max_ammo(u["hero"]),reload_tick=0,next_fire=0,
+                 revive=None,shield_until=0,slow_until=0,poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
+                 root_until=0,last_combat_tick=state["tick"],pending_shot=None,
+                 hyper_until=0,boost_until=0,bea_charged=False)
         if "start_charged" in hero_mechs(u["hero"]):
             u["super"]=100
 
@@ -618,32 +685,96 @@ def settle_ball(state,alive):
         finish_match(state,None if a==b else ("A" if a>b else "B"),"brawl_ball_time" if a!=b else "draw")
 
 
+def activate_hyper(u, tick):
+    u["hyper"]=0
+    # Base 5.0s + Hyper Buffy (+1.4s) = 6.4s (32 ticks)
+    u["hyper_until"]=max(u.get("hyper_until",0), tick+HYPER_BASE_TICKS+HYPER_BUFFY_EXTRA_TICKS)
+    u["last_combat_tick"]=tick
+
+
+def activate_gadget(state, uid, u, aim, alive, hits, tick):
+    gtype, base_cd = hero_gadget(u["hero"])
+    # Gadget Buffy: -20% cooldown + secondary tactical effect
+    u["gadget_cd"] = tick + max(15, round(base_cd * 0.80 / DT))
+    u["last_combat_tick"] = tick
+    max_hp = roster_stats(u["hero"])[0]
+    side = uid[0]
+    if gtype == "dash":
+        target_pos = advance(u["pos"], aim or u["pos"], 2.8)
+        target_pos = [max(RADIUS, min(bound-RADIUS, c)) for c, bound in zip(target_pos, (WIDTH, HEIGHT))]
+        if can_move(state, u["pos"], target_pos, u["hero"]):
+            u["pos"] = [round(c, 3) for c in target_pos]
+        # Gadget Buffy: brief 1.2s shield after dash
+        u["shield_until"] = max(u.get("shield_until", 0), tick + 6)
+    elif gtype == "shield":
+        u["shield_until"] = max(u.get("shield_until", 0), tick + 12)
+        # Gadget Buffy: instant +10% max HP recovery
+        u["hp"] = min(max_hp, u["hp"] + round(max_hp * 0.10))
+    elif gtype == "heal":
+        u["hp"] = min(max_hp, u["hp"] + round(max_hp * 0.22))
+        for oid, ally in alive.items():
+            if oid[0] == side and oid != uid and distance(u["pos"], ally["pos"]) <= 3.5:
+                ahp = roster_stats(ally["hero"])[0]
+                ally["hp"] = min(ahp, ally["hp"] + round(ahp * 0.12))
+        # Gadget Buffy: 2.0s speed/damage boost
+        u["boost_until"] = max(u.get("boost_until", 0), tick + 10)
+    elif gtype == "cc":
+        for eid, enemy in alive.items():
+            if eid[0] != side and distance(u["pos"], enemy["pos"]) <= 3.8:
+                d = max(0.05, distance(u["pos"], enemy["pos"]))
+                push_to = [enemy["pos"][0] + (enemy["pos"][0]-u["pos"][0])/d * 2.0,
+                           enemy["pos"][1] + (enemy["pos"][1]-u["pos"][1])/d * 2.0]
+                push_to = [max(RADIUS, min(bound-RADIUS, c)) for c, bound in zip(push_to, (WIDTH, HEIGHT))]
+                if can_move(state, enemy["pos"], push_to, enemy["hero"]):
+                    enemy["pos"] = [round(c, 3) for c in push_to]
+                enemy["slow_until"] = max(enemy.get("slow_until", 0), tick + 10)
+                # Gadget Buffy: +1000 shockwave damage
+                hits[eid] = hits.get(eid, 0) + 1000
+    elif gtype == "boost":
+        u["ammo"] = min(max_ammo(u["hero"]), u["ammo"] + 2)
+        # 2.4s damage + speed boost (Gadget Buffy adds speed)
+        u["boost_until"] = max(u.get("boost_until", 0), tick + 12)
+    elif gtype == "wallbreak":
+        center = advance(u["pos"], aim or u["pos"], min(5.5, distance(u["pos"], aim or u["pos"])))
+        break_terrain(state, center, 2.8)
+        for eid, enemy in alive.items():
+            if eid[0] != side:
+                if distance(center, enemy["pos"]) <= 3.0:
+                    hits[eid] = hits.get(eid, 0) + 1200
+                # Gadget Buffy: 5.0-tile bush scout reveal for 3.0s
+                if distance(center, enemy["pos"]) <= 5.0:
+                    enemy["reveal_until"] = max(enemy.get("reveal_until", 0), tick + 15)
+
+
 def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
     stype=hero_super(u["hero"])
     max_hp,_,reach,damage,speed,_=roster_stats(u["hero"])
+    # Hypercharge + Hyper Buffy boost super potency by +20%
+    h_mult = 1.20 if u.get("hyper_until",0)>tick else 1.0
+    damage = round(damage * h_mult)
     side=uid[0]
     u["super"]=0
     if u["hero"] in STEALTH_HEROES:
         if u["hero"]=="sandy":
             for oid,ally in alive.items():
                 if oid[0]==side and distance(u["pos"],ally["pos"])<=4.8:
-                    ally["stealth_until"]=max(ally.get("stealth_until",0),tick+28)
+                    ally["stealth_until"]=max(ally.get("stealth_until",0),tick+round(28*h_mult))
         else:
-            u["stealth_until"]=max(u.get("stealth_until",0),tick+25)
+            u["stealth_until"]=max(u.get("stealth_until",0),tick+round(25*h_mult))
         return
     if stype=="heal":
         for oid,ally in alive.items():
-            if oid[0]==side and distance(u["pos"],ally["pos"])<=4.8:
+            if oid[0]==side and distance(u["pos"],ally["pos"])<=4.8*h_mult:
                 ahp=roster_stats(ally["hero"])[0]
-                ally["hp"]=min(ahp,ally["hp"]+round(ahp*.34))
+                ally["hp"]=min(ahp,ally["hp"]+round(ahp*.34*h_mult))
         return
     if stype=="shield":
         for oid,ally in alive.items():
-            if oid[0]==side and distance(u["pos"],ally["pos"])<=3.2:
-                ally["shield_until"]=max(ally.get("shield_until",0),tick+18)
+            if oid[0]==side and distance(u["pos"],ally["pos"])<=3.2*h_mult:
+                ally["shield_until"]=max(ally.get("shield_until",0),tick+round(18*h_mult))
         return
     if stype in ("leap","dash"):
-        target_pos=advance(u["pos"],aim,min(4.6,distance(u["pos"],aim)))
+        target_pos=advance(u["pos"],aim,min(4.6*h_mult,distance(u["pos"],aim)))
         target_pos=[max(RADIUS,min(bound-RADIUS,c)) for c,bound in zip(target_pos,(WIDTH,HEIGHT))]
         if stype=="leap":
             if wall_entry(state,target_pos,target_pos,RADIUS,walk=True,ignore_water="water_walk" in hero_mechs(u["hero"]))>1:
@@ -651,9 +782,9 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
         elif can_move(state,u["pos"],target_pos,u["hero"]):
             u["pos"]=[round(c,3) for c in target_pos]
         if u["hero"] in WALL_BREAKERS:
-            break_terrain(state,u["pos"],2.0)
+            break_terrain(state,u["pos"],2.0*h_mult)
         for eid,enemy in alive.items():
-            if eid[0]!=side and distance(u["pos"],enemy["pos"])<=1.9:
+            if eid[0]!=side and distance(u["pos"],enemy["pos"])<=1.9*h_mult:
                 hits[eid]=hits.get(eid,0)+round(damage*1.15)
         return
     if stype=="pierce_beam":
@@ -661,22 +792,60 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
         if d>=.03:
             direction=[(aim[i]-u["pos"][i])/d for i in range(2)]
             if u["hero"] in WALL_BREAKERS:
-                break_terrain(state,advance(u["pos"],aim,min(reach*.6,d)),1.8)
+                break_terrain(state,advance(u["pos"],aim,min(reach*.6,d)),1.8*h_mult)
             bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":direction,"left":reach*1.35,"reach":reach*1.35,
                             "speed":max(18,speed*1.35),"damage":round(damage*1.6),"side":side,"owner":uid,"hero":u["hero"],
-                            "over_wall":True,"pierce":True,"bounces":0,"hit":[],"is_super":True})
+                            "over_wall":True,"pierce":True,"bounces":0,"hit":[],"is_super":True,"hyper":h_mult>1.0})
         return
     # burst / summon: AoE strike at aim within reach
     impact=advance(u["pos"],aim,min(reach*1.1,distance(u["pos"],aim)))
     if u["hero"] in WALL_BREAKERS:
-        break_terrain(state,impact,2.2)
+        break_terrain(state,impact,2.2*h_mult)
     if state["mode"]=="heist":
         esafe=state["heist_state"]["safes"][other(side)]
-        if distance(impact,esafe["pos"])<=2.4:
+        if distance(impact,esafe["pos"])<=2.4*h_mult:
             esafe["hp"]=max(0,esafe["hp"]-round(damage*1.5))
     for eid,enemy in alive.items():
-        if eid[0]!=side and distance(impact,enemy["pos"])<=2.1:
+        if eid[0]!=side and distance(impact,enemy["pos"])<=2.1*h_mult:
             hits[eid]=hits.get(eid,0)+round(damage*(1.35 if stype=="summon" else 1.5))
+
+
+def _spawn_shot(state, uid, u, aim, alive, bullets, tick):
+    _,_,reach,damage,speed,_=roster_stats(u["hero"])
+    sp=hero_sp(u["hero"])
+    # Bea supercharged bee sting (4400 dmg after landing a normal shot)
+    bea_super_shot=False
+    if u["hero"]=="bea" and u.get("bea_charged"):
+        damage=4400
+        u["bea_charged"]=False
+        bea_super_shot=True
+    # Star Power + Star Buffy bonuses
+    if sp=="range_focus":
+        reach+=0.75
+    elif sp=="damage_aura":
+        damage=round(damage*1.125)
+    if u["hero"]=="my" and abs(u.get("vel",[0,0])[0])<0.05 and abs(u.get("vel",[0,0])[1])<0.05:
+        reach+=2.0  # Mandy Focus bonus range when stationary
+    if u.get("boost_until",0)>tick:
+        damage=round(damage*1.20)
+    is_hyper=u.get("hyper_until",0)>tick
+    if is_hyper:
+        damage=round(damage*1.20)
+    mechs=hero_mechs(u["hero"])
+    if "ally_heal" in mechs:
+        damaged=[(o["hp"]/roster_stats(o["hero"])[0],oid,o) for oid,o in alive.items()
+                 if oid[0]==uid[0] and oid!=uid and o["hp"]<roster_stats(o["hero"])[0] and distance(u["pos"],o["pos"])<=reach]
+        if damaged:
+            _,oid,ally=min(damaged)
+            ahp=roster_stats(ally["hero"])[0]
+            ally["hp"]=min(ahp,ally["hp"]+round(damage*.45))
+    d=distance(u["pos"],aim)
+    if d<.03: return
+    direction=[(aim[i]-u["pos"][i])/d for i in range(2)]
+    bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":direction,"left":reach,"reach":reach,"speed":speed,
+                    "damage":damage,"side":uid[0],"owner":uid,"hero":u["hero"],
+                    "over_wall":"over_wall" in mechs,"pierce":"pierce" in mechs,
+                    "bounces":1 if "bounce" in mechs else 0,"hit":[],"is_super":False,"hyper":is_hyper,"bea_super_shot":bea_super_shot})
 
 
 def combat_tick(state,actions):
@@ -684,23 +853,40 @@ def combat_tick(state,actions):
     state["tick"]=tick
     for uid,u in state["units"].items():
         if u["revive"] is not None and u["revive"]<=tick:
-            u.update(hp=roster_stats(u["hero"])[0],pos=spawn(uid,state),vel=[0.0,0.0],ammo=3,revive=None,
-                     shield_until=0,slow_until=0,poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0)
+            u.update(hp=roster_stats(u["hero"])[0],pos=spawn(uid,state),vel=[0.0,0.0],ammo=max_ammo(u["hero"]),revive=None,
+                     shield_until=0,slow_until=0,poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
+                     root_until=0,last_combat_tick=tick,pending_shot=None,
+                     hyper_until=0,boost_until=0,bea_charged=False)
             if "start_charged" in hero_mechs(u["hero"]):
                 u["super"]=100
     alive={uid:u for uid,u in state["units"].items() if u["hp"]>0}
     for uid,u in alive.items():
         mechs=hero_mechs(u["hero"])
         if "auto_charge" in mechs:
-            u["super"]=min(100,u.get("super",0)+1.6)
+            add_charge(u, 1.6)
         if "near_charge" in mechs and any(oid[0]!=uid[0] and distance(u["pos"],o["pos"])<=4.5 for oid,o in alive.items()):
-            u["super"]=min(100,u.get("super",0)+2.5)
+            add_charge(u, 2.5)
+        # Hank/Angelo cannot naturally heal while charging a shot
+        if u.get("pending_shot") is not None and u["hero"] in CHARGE_HEROES:
+            u["last_combat_tick"]=tick
+        # Natural out-of-combat health regeneration (after 3.0s, +13% max HP per second)
+        if tick-u.get("last_combat_tick",0)>=REGEN_DELAY_TICKS and tick%5==0:
+            mhp=roster_stats(u["hero"])[0]
+            if u["hp"]<mhp:
+                u["hp"]=min(mhp,u["hp"]+round(mhp*.13))
+        if u.get("root_until",0)>tick:
+            u["vel"]=[0.0,0.0]
+            continue
         dest=actions.get(uid,{}).get("move_to")
         if dest is None:
             u["vel"]=[0.0,0.0]
             continue
         origin=u["pos"]
-        speed=roster_stats(u["hero"])[1]*(.72 if u.get("slow_until",0)>tick else 1.0)
+        spd_mult=(.72 if u.get("slow_until",0)>tick else 1.0)
+        if hero_sp(u["hero"])=="speed_boost": spd_mult*=1.125
+        if u.get("boost_until",0)>tick: spd_mult*=1.15
+        if u.get("hyper_until",0)>tick: spd_mult*=1.24
+        speed=roster_stats(u["hero"])[1]*spd_mult
         dest=[max(RADIUS,min(bound-RADIUS,d)) for d,bound in zip(dest,(WIDTH,HEIGHT))]
         next_pos=advance(origin,dest,speed*DT)
         if not can_move(state,origin,next_pos,u["hero"]):
@@ -716,45 +902,61 @@ def combat_tick(state,actions):
         if u.get("poison_ticks",0)>0 and tick%5==0:
             hits[uid]=hits.get(uid,0)+u.get("poison_dmg",0)
             u["poison_ticks"]-=1
-        if u["ammo"]<3 and u["reload_tick"]<=tick:
+        cap_ammo=max_ammo(u["hero"])
+        if u["ammo"]<cap_ammo and u["reload_tick"]<=tick:
             u["ammo"]+=1
             u["reload_tick"]=tick+reload_ticks(u["hero"])
+        # Release any windup/charged pending shot whose timer has elapsed
+        ps=u.get("pending_shot")
+        if ps is not None and tick>=ps["fire_tick"]:
+            u["pending_shot"]=None
+            _spawn_shot(state,uid,u,ps["aim"],alive,bullets,tick)
         order=actions.get(uid,{})
         target=order.get("target")
         aim=alive[target]["pos"] if target in alive else order.get("aim_at")
-        if u.get("super",0)>=100:
+        # Explicit Hypercharge activation
+        if order.get("hyper") and u.get("hyper",0)>=100 and u.get("hyper_until",0)<=tick:
+            activate_hyper(u, tick)
+        # Explicit Gadget activation (with Gadget Buffy)
+        if order.get("gadget") and tick>=u.get("gadget_cd",0):
+            activate_gadget(state, uid, u, aim or order.get("move_to") or u["pos"], alive, hits, tick)
+        if u.get("super",0)>=100 and u.get("pending_shot") is None:
             stype=hero_super(u["hero"])
             max_hp=roster_stats(u["hero"])[0]
+            should_super=False
+            super_aim=aim or u["pos"]
             if u["hero"] in STEALTH_HEROES:
-                activate_super(state,uid,u,aim or u["pos"],alive,hits,bullets,tick)
+                should_super=True
             elif stype in ("heal","shield") and (u["hp"]<max_hp*.78 or any(oid[0]==uid[0] and o["hp"]<roster_stats(o["hero"])[0]*.78 for oid,o in alive.items())):
-                activate_super(state,uid,u,aim or u["pos"],alive,hits,bullets,tick)
+                should_super=True
             elif stype not in ("heal","shield") and order.get("fire") and aim is not None:
-                activate_super(state,uid,u,aim,alive,hits,bullets,tick)
-        if not order.get("fire") or tick<u["next_fire"] or not u["ammo"]:
+                should_super=True
+                super_aim=aim
+            if should_super:
+                # Auto-pop Hypercharge if full when unleashing Super (seamless synergy)
+                if u.get("hyper",0)>=100 and u.get("hyper_until",0)<=tick:
+                    activate_hyper(u, tick)
+                u["last_combat_tick"]=tick
+                activate_super(state,uid,u,super_aim,alive,hits,bullets,tick)
+        if not order.get("fire") or tick<u["next_fire"] or not u["ammo"] or u.get("pending_shot") is not None:
             continue
         if aim is None or distance(u["pos"],aim)<.03: continue
+        u["last_combat_tick"]=tick
         if inside_cover(state,u["pos"]):
             u["reveal_until"]=max(u.get("reveal_until",0),tick+REVEAL_TICKS)
         if u.get("stealth_until",0)>tick and u["hero"]!="alli":
             u["stealth_until"]=0
-        _,_,reach,damage,speed,interval=roster_stats(u["hero"])
-        mechs=hero_mechs(u["hero"])
-        if "ally_heal" in mechs:
-            damaged=[(o["hp"]/roster_stats(o["hero"])[0],oid,o) for oid,o in alive.items()
-                     if oid[0]==uid[0] and oid!=uid and o["hp"]<roster_stats(o["hero"])[0] and distance(u["pos"],o["pos"])<=reach]
-            if damaged:
-                _,oid,ally=min(damaged)
-                ahp=roster_stats(ally["hero"])[0]
-                ally["hp"]=min(ahp,ally["hp"]+round(damage*.45))
-        direction=[(aim[i]-u["pos"][i])/distance(u["pos"],aim) for i in range(2)]
-        bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":direction,"left":reach,"reach":reach,"speed":speed,
-                        "damage":damage,"side":uid[0],"owner":uid,"hero":u["hero"],
-                        "over_wall":"over_wall" in mechs,"pierce":"pierce" in mechs,
-                        "bounces":1 if "bounce" in mechs else 0,"hit":[],"is_super":False})
-        if u["ammo"]==3: u["reload_tick"]=tick+reload_ticks(u["hero"])
+        max_hp,_,_,_,_,interval=roster_stats(u["hero"])
+        wt,should_root=hero_windup(u["hero"],u["hp"],max_hp)
+        if u["ammo"]==cap_ammo: u["reload_tick"]=tick+reload_ticks(u["hero"])
         u["ammo"]-=1
-        u["next_fire"]=tick+math.ceil(interval/DT)
+        u["next_fire"]=tick+max(wt+1,math.ceil(interval/DT))
+        if wt>0:
+            u["pending_shot"]={"fire_tick":tick+wt,"aim":list(aim)}
+            if should_root:
+                u["root_until"]=max(u.get("root_until",0),tick+wt)
+        else:
+            _spawn_shot(state,uid,u,aim,alive,bullets,tick)
     remaining=[]
     for b in bullets:
         length=min(b["left"],b["speed"]*DT)
@@ -769,9 +971,10 @@ def combat_tick(state,actions):
             when=circle_t(a,z,esafe["pos"],radius=.85)
             if when is not None and when<first:
                 first,hit_safe=when,other(b["side"])
+        hit_radius=RADIUS+(0.15 if b.get("hyper") else 0.0)
         for uid,u in alive.items():
             if uid[0]==b["side"] or uid in already: continue
-            when=circle_t(a,z,u["pos"])
+            when=circle_t(a,z,u["pos"],radius=hit_radius)
             if when is not None and when<first:
                 first,target,hit_safe=when,uid,None
         if hit_safe:
@@ -779,34 +982,57 @@ def combat_tick(state,actions):
             esafe["hp"]=max(0,esafe["hp"]-round(b["damage"]))
             owner=alive.get(b.get("owner"))
             if owner and not b.get("is_super"):
-                owner["super"]=min(100,owner.get("super",0)+18)
+                add_charge(owner, 18)
         elif target:
             dmg=b["damage"]
             bmechs=hero_mechs(b["hero"]) if b.get("hero") in ROSTER else set()
             reach=max(1.0,b.get("reach",6.0))
             traveled=distance(b.get("origin",a),alive[target]["pos"])
             if "long_range_scale" in bmechs:
-                dmg*=max(.55,min(1.25,.55+.65*(traveled/reach)))
+                # Piper max-range 3400, Draco tip-crit 2800
+                dmg*=max(.50,min(1.47,.50+.97*(traveled/reach)))
+                if b.get("hero")=="piper": dmg=min(dmg,3400*(1.2 if b.get("hyper") else 1.0))
+                elif b.get("hero")=="draco": dmg=min(dmg,2800*(1.2 if b.get("hyper") else 1.0))
             elif "close_range_scale" in bmechs:
-                dmg*=max(.75,min(1.22,1.22-.42*(traveled/reach)))
-            if alive[target].get("shield_until",0)>tick:
-                dmg*=.62
+                dmg*=max(.68,min(1.45,1.45-.77*(traveled/reach)))
+            t_unit=alive[target]
+            if t_unit.get("shield_until",0)>tick:
+                dmg*=.55
+            if t_unit.get("hyper_until",0)>tick:
+                dmg*=.80
+            # Star Power + Star Buffy passive shield (low HP <55% or moving)
+            if hero_sp(t_unit["hero"])=="shield_passive":
+                tmhp=roster_stats(t_unit["hero"])[0]
+                if t_unit["hp"]<tmhp*.55 or abs(t_unit.get("vel",[0,0])[0])+abs(t_unit.get("vel",[0,0])[1])>0.2:
+                    dmg*=.81
             damage=round(dmg)
             hits[target]=hits.get(target,0)+damage
-            if inside_cover(state,alive[target]["pos"]):
-                alive[target]["reveal_until"]=max(alive[target].get("reveal_until",0),tick+REVEAL_TICKS)
+            if inside_cover(state,t_unit["pos"]):
+                t_unit["reveal_until"]=max(t_unit.get("reveal_until",0),tick+REVEAL_TICKS)
             owner=alive.get(b.get("owner"))
             if owner:
                 if not b.get("is_super"):
-                    owner["super"]=min(100,owner.get("super",0)+26)
+                    add_charge(owner, 26)
+                    if owner["hero"]=="bea" and not b.get("bea_super_shot"):
+                        owner["bea_charged"]=True
                 if "lifesteal" in bmechs:
                     ohp=roster_stats(owner["hero"])[0]
                     owner["hp"]=min(ohp,owner["hp"]+round(damage*.25))
+                if hero_sp(owner["hero"])=="heal_passive":
+                    ohp=roster_stats(owner["hero"])[0]
+                    owner["hp"]=min(ohp,owner["hp"]+560)
+                if hero_sp(owner["hero"])=="slow_control":
+                    t_unit["slow_until"]=max(t_unit.get("slow_until",0),tick+6)
+                    hits[target]=hits.get(target,0)+180
             if "poison" in bmechs:
-                alive[target]["poison_ticks"]=3
-                alive[target]["poison_dmg"]=max(80,round(damage*.14))
+                t_unit["poison_ticks"]=3
+                t_unit["poison_dmg"]=max(80,round(damage*.14))
+            if b.get("hyper"):
+                # Hyper Buffy: shots inflict extra burn DoT
+                t_unit["poison_ticks"]=max(t_unit.get("poison_ticks",0),2)
+                t_unit["poison_dmg"]=max(t_unit.get("poison_dmg",0),250)
             if "slow" in bmechs:
-                alive[target]["slow_until"]=max(alive[target].get("slow_until",0),tick+8)
+                t_unit["slow_until"]=max(t_unit.get("slow_until",0),tick+8)
             if b.get("pierce") and b["left"]>length and 0<=z[0]<=WIDTH and 0<=z[1]<=HEIGHT:
                 b["hit"].append(target)
                 b.update(pos=z,left=b["left"]-length)
@@ -826,10 +1052,13 @@ def combat_tick(state,actions):
     state["bullets"]=remaining
     for uid,damage in hits.items():
         u=alive[uid]
+        u["last_combat_tick"]=tick
         if "tank_charge" in hero_mechs(u["hero"]):
-            u["super"]=min(100,u.get("super",0)+min(25,damage/roster_stats(u["hero"])[0]*45))
+            add_charge(u, min(25,damage/roster_stats(u["hero"])[0]*45))
         u["hp"]=max(0,u["hp"]-damage)
         if u["hp"]==0:
+            u["pending_shot"]=None
+            u["root_until"]=0
             killer_side=other(uid[0])
             state["kills"][killer_side]+=1
             u["revive"]=None if state["mode"]=="knockout" else tick+20
@@ -985,7 +1214,7 @@ def observation(state,side):
 
 def rules_data():
     return {"protocol":PROTOCOL,"world":[WIDTH,HEIGHT],"data_date":DATA["snapshot"],
-            "model":"逐英雄 11 级数值、手册特性与超级技能；支持草丛藏身与技能隐身视野遮蔽、可破坏墙体及六大核心模式独立规则。",
+            "model":"逐英雄真实 11 级数值、单/双/三/四弹夹、蓄力/前摇定身、星徽之力、随身妙具、极限充能与芭菲三件套(Buffies)；支持草丛视野遮蔽、可破坏墙体及六大核心模式独立规则。",
             "balance":BALANCE,
             "maps":MAPS,"roster":ROSTER,"model_timing":{k:dict(zip(
                 ("fallback_projectile_speed","shot_interval"),v)) for k,v in ROLE_TIMING.items()},
@@ -994,9 +1223,10 @@ def rules_data():
             "vision":{"bush_reveal_dist":BUSH_REVEAL_DIST,"stealth_reveal_dist":STEALTH_REVEAL_DIST,
                       "reveal_seconds":round(REVEAL_TICKS*DT,1),
                       "rule":"草丛隐藏敌方单位，近身 2 格或草内攻击/受伤显形；技能隐身近身 4 格显形。选手 observation() 仅返回可见敌人。"},
+            "buffies":"每位英雄满配三件套芭菲(Gadget/Star/Hyper Buffy)：妙具冷却-20%并附带次级特效、星徽被动+25%、极限充能延长+1.4秒(共6.4秒)且期间普攻附带灼烧与宽判定。",
             "coach_packet":{"revision":0,"hero":"piper"},
-            "player_packet":{"revision":8,"actions":{"A0":{"move_to":[7.5,4.2],"target":"B2","fire":True}}},
-            "actions":"move_to 为连续目的地。定点射击用 aim_at [x,y]，跟踪射击用 target；两者选其一。缺省时不对应移动或开火。",
+            "player_packet":{"revision":8,"actions":{"A0":{"move_to":[7.5,4.2],"target":"B2","fire":True,"gadget":False,"hyper":False}}},
+            "actions":"move_to 为连续目的地。定点射击用 aim_at [x,y]，跟踪射击用 target；两者选其一。可选布尔字段 gadget（触发随身妙具）与 hyper（开启极限充能，满100放大招也会自动联动）。",
             "gem_grab":{"goal":GEM_GOAL,"spawn_seconds":DT*GEM_SPAWN_TICKS,"second_gem_seconds":DT*GEM_SECOND_TICK,
                         "max_total":GEM_MAX_TOTAL,"ground_pause_cap":GEM_GROUND_CAP,
                         "countdown_seconds":DT*GEM_COUNTDOWN_TICKS,"time_limit":DT*GEM_LIMIT,
