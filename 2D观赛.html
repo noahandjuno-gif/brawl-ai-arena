@@ -338,8 +338,8 @@ function draw(time){
    const r=frame.hotzone?2.8:1.6;
    circle(x,y,r,active?'#c7964240':'#8ac1a820');ctx.strokeStyle=active?'#f5cd79':'#9dc9b6';ctx.lineWidth=.08;ctx.stroke();
    if(frame.hotzone){
-     ctx.fillStyle='#fff';ctx.font='bold .46px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-     ctx.fillText('A '+Math.round(frame.hotzone.A[index])+'% / B '+Math.round(frame.hotzone.B[index])+'%',x,y);
+     ctx.fillStyle='#fff';ctx.font='bold .42px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+     ctx.fillText(teamName('A')+' '+Math.round(frame.hotzone.A[index])+'% / '+teamName('B')+' '+Math.round(frame.hotzone.B[index])+'%',x,y);
    }else if(active){ctx.fillStyle='#ffe6a0';ctx.font='bold .52px system-ui';ctx.textAlign='center';ctx.fillText('×2',x,y);}
  });
  if(game.geometry.mine){
@@ -350,6 +350,21 @@ function draw(time){
      diamond(gx,gy,.30,'#e1a5ff');
      if(count>1){ctx.font='bold .42px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(String(count),gx,gy-.36);}
    }
+ }
+ // Render Ground Zones (Barley fire, Spike/Lou slow zone, Berry ice cream, Pam heal, 8-Bit buff, Sandy storm)
+ const zonePalette={
+   damage:['#ff5e1a38','#ff7b3a'],
+   slow_damage:['#38bdf838','#38bdf8'],
+   heal_damage:['#e879f938','#e879f9'],
+   heal:['#4ade8038','#4ade80'],
+   damage_buff:['#a855f738','#c084fc'],
+   stealth:['#facc1528','#fde047'],
+ };
+ for(const z of frame.zones||[]){
+   const [fill,stroke]=zonePalette[z.kind]||['#ffffff24','#ffffff88'];
+   circle(z.pos[0],z.pos[1],z.r,fill);
+   ctx.beginPath();ctx.arc(z.pos[0],z.pos[1],z.r,0,Math.PI*2);
+   ctx.strokeStyle=stroke;ctx.lineWidth=.08;ctx.setLineDash([.22,.14]);ctx.stroke();ctx.setLineDash([]);
  }
  for(const b of frame.bullets)circle(b[0],b[1],.14,teams[b[2]]);
  for(const [id,unit] of Object.entries(frame.units)){
@@ -393,6 +408,16 @@ function draw(time){
    // Gadget ready green pip (top-right of unit)
    if(typeof unit.gadget_cd==='number'&&unit.gadget_cd<=curTick){
      circle(x+r*.82,y-r*.82,.15,'#38e54d');
+   }
+   // Hard CC & Team Buff indicators (Stun, Mute, Speed Boost)
+   if(unit.speed_until&&unit.speed_until>curTick){
+     ctx.beginPath();ctx.arc(x,y,r+.20,0,Math.PI*2);ctx.strokeStyle='#22d3ee';ctx.lineWidth=.10;ctx.stroke();
+   }
+   if(unit.stun_until&&unit.stun_until>curTick){
+     ctx.beginPath();ctx.arc(x,y,r+.24,0,Math.PI*2);ctx.strokeStyle='#facc15';ctx.lineWidth=.14;ctx.stroke();
+     ctx.fillStyle='#facc15';ctx.font='bold .46px system-ui';ctx.textAlign='center';ctx.fillText('⚡',x,y-r-.32);
+   }else if(unit.mute_until&&unit.mute_until>curTick){
+     ctx.fillStyle='#d946ef';ctx.font='bold .44px system-ui';ctx.textAlign='center';ctx.fillText('✖',x,y-r-.32);
    }
    // Brawler mark indicators (R-T, Belle, Vince, Cosmo, Doug, Kaze, Rey)
    const mks=unit.marks||{};
