@@ -29,7 +29,7 @@ WALL_BREAKERS = {"colt", "brock", "shelly", "piper", "dynamike", "grom", "frank"
 DATA = json.loads(Path(__file__).with_name("data2d.json").read_text(encoding="utf-8"))
 MAPS = DATA["maps"]
 ROSTER = DATA["heroes"]
-BALANCE = DATA["calibration"] + "-vision"
+BALANCE = DATA["calibration"] + "-v3"
 # Fallback projectile speed and interval for this arena's single-shot model.
 ROLE_TIMING = {
     "Tank": (12,.64), "Marksman": (19,.90), "Assassin": (15,.66),
@@ -195,7 +195,7 @@ def hero_super(hero):
 
 
 def init_unit(uid, name, mode):
-    u = {"hero": name, "pos": spawn(uid), "hp": roster_stats(name)[0],
+    u = {"hero": name, "pos": spawn(uid), "vel": [0.0, 0.0], "hp": roster_stats(name)[0],
          "ammo": 3, "reload_tick": 0, "next_fire": 0, "revive": None,
          "super": 100 if "start_charged" in hero_mechs(name) else 0,
          "shield_until": 0, "slow_until": 0, "poison_ticks": 0, "poison_dmg": 0,
@@ -469,7 +469,7 @@ def settle_bounty(state,alive):
 def reset_positions(state):
     state["bullets"]=[]
     for uid,u in state["units"].items():
-        u.update(pos=spawn(uid),hp=roster_stats(u["hero"])[0],ammo=3,reload_tick=0,next_fire=0,
+        u.update(pos=spawn(uid),vel=[0.0,0.0],hp=roster_stats(u["hero"])[0],ammo=3,reload_tick=0,next_fire=0,
                  revive=None,shield_until=0,slow_until=0,poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0)
         if "start_charged" in hero_mechs(u["hero"]):
             u["super"]=100
@@ -622,7 +622,7 @@ def combat_tick(state,actions):
     state["tick"]=tick
     for uid,u in state["units"].items():
         if u["revive"] is not None and u["revive"]<=tick:
-            u.update(hp=roster_stats(u["hero"])[0],pos=spawn(uid),ammo=3,revive=None,
+            u.update(hp=roster_stats(u["hero"])[0],pos=spawn(uid),vel=[0.0,0.0],ammo=3,revive=None,
                      shield_until=0,slow_until=0,poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0)
             if "start_charged" in hero_mechs(u["hero"]):
                 u["super"]=100
@@ -634,7 +634,9 @@ def combat_tick(state,actions):
         if "near_charge" in mechs and any(oid[0]!=uid[0] and distance(u["pos"],o["pos"])<=4.5 for oid,o in alive.items()):
             u["super"]=min(100,u.get("super",0)+2.5)
         dest=actions.get(uid,{}).get("move_to")
-        if dest is None: continue
+        if dest is None:
+            u["vel"]=[0.0,0.0]
+            continue
         origin=u["pos"]
         speed=roster_stats(u["hero"])[1]*(.72 if u.get("slow_until",0)>tick else 1.0)
         dest=[max(RADIUS,min(bound-RADIUS,d)) for d,bound in zip(dest,(WIDTH,HEIGHT))]
@@ -642,6 +644,7 @@ def combat_tick(state,actions):
         if not can_move(state,origin,next_pos,u["hero"]):
             options=([next_pos[0],origin[1]],[origin[0],next_pos[1]])
             next_pos=min((p for p in options if can_move(state,origin,p,u["hero"])),key=lambda pos:distance(pos,dest),default=origin)
+        u["vel"]=[round((next_pos[0]-origin[0])/DT,3),round((next_pos[1]-origin[1])/DT,3)]
         u["pos"]=[round(c,3) for c in next_pos]
 
     separate_units(state,alive)

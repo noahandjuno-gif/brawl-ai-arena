@@ -323,6 +323,16 @@ def bo7(args):
     show(report)
 
 
+def coach_report_cmd(args):
+    if not hasattr(p,"coach_report"):
+        raise ValueError("当前引擎不支持 coach-report。")
+    profile=p.load(args.policy)
+    report=p.coach_report(profile,map_id=args.map,mode=args.mode,top_n=args.top)
+    if args.out:
+        write_json(args.out,report)
+    show(report)
+
+
 _WORKER_E = None
 _WORKER_P = None
 
@@ -661,6 +671,14 @@ def arguments():
     finals.add_argument("--maps",help="可选：手动指定逗号分隔的地图 ID 列表")
     if hasattr(e,"DEFAULT_TOURNAMENT_MODE"):
         finals.add_argument("--mode",choices=["all",*sorted({m["mode"] for m in e.MAPS.values()})],default="all")
+
+    if hasattr(p,"coach_report"):
+        creport=command("coach-report",coach_report_cmd)
+        creport.add_argument("--policy",help="策略 policy.json，省略则用基线")
+        creport.add_argument("--map",choices=e.MAPS,help="指定单张地图 ID")
+        creport.add_argument("--mode",choices=sorted({m["mode"] for m in e.MAPS.values()}),help="指定单个模式")
+        creport.add_argument("--top",type=positive,default=10,help="输出推荐前 N 名英雄")
+        creport.add_argument("--out",help="可选：将报告保存为 JSON 文件")
 
     server=command("serve",serve)
     server.add_argument("--db",required=True)

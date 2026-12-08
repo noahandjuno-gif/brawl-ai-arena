@@ -1,4 +1,4 @@
-"""Reference coach, continuous aiming policy, and training parameter format."""
+"""Advanced tactical micro (dodging, strafing, lead aiming, bush scouting) and deep BP coach."""
 import json
 import math
 from pathlib import Path
@@ -6,227 +6,600 @@ from pathlib import Path
 import sim2d as e
 
 
+CORE_MODES = ("gemGrab", "brawlBall", "hotZone", "heist", "knockout", "bounty")
+
 STYLES = {
     "balanced": {},
-    "pressure": {"range": .78, "risk": .28, "relay": .25, "reach": .85},
-    "control": {"relay": .77, "risk": .9, "range": .91, "diversity": .7},
+    "pressure": {"range": .74, "risk": .30, "relay": .35, "dodge": 1.1, "strafe": .95, "lead": 1.0, "reach": .75, "speed": 1.1},
+    "control": {"relay": .82, "risk": .85, "range": .92, "dodge": 1.35, "strafe": 1.05, "scout": 1.1, "diversity": .85, "counter": 1.2},
 }
-PILOT = {"relay": .48, "risk": .55, "range": .91}
-COACH = {"map_weight": 1.7, "diversity": .65, "reach": .6}
+PILOT = {
+    "relay": .52,
+    "risk": .55,
+    "range": .86,
+    "dodge": 1.0,
+    "strafe": .85,
+    "lead": .9,
+    "scout": .75,
+    "focus_low": .9,
+    "focus_obj": 1.0,
+}
+COACH = {
+    "map_weight": 1.7,
+    "diversity": .7,
+    "reach": .65,
+    "speed": .85,
+    "wall_artillery": .9,
+    "water_trait": 1.1,
+    "bush_scout": .8,
+    "counter": .9,
+    "ban_power": 1.0,
+}
 FIELDS = {"pilot": PILOT, "coach": COACH}
-BOUNDS = {"relay": (0,1.5), "risk": (0,1.5), "range": (.45,1.05),
-          "map_weight": (0,5), "diversity": (0,2), "reach": (0,2)}
+BOUNDS = {
+    "relay": (0, 1.5),
+    "risk": (0, 1.5),
+    "range": (.45, 1.05),
+    "dodge": (0, 2.0),
+    "strafe": (0, 1.5),
+    "lead": (0, 1.5),
+    "scout": (0, 1.5),
+    "focus_low": (0, 2.0),
+    "focus_obj": (0, 2.0),
+    "map_weight": (0, 5.0),
+    "diversity": (0, 2.5),
+    "reach": (0, 2.5),
+    "speed": (0, 2.5),
+    "wall_artillery": (0, 3.0),
+    "water_trait": (0, 3.0),
+    "bush_scout": (0, 3.0),
+    "counter": (0, 3.0),
+    "ban_power": (0, 3.0),
+}
+MODE_COACH_KEYS = ("map_weight", "reach", "speed", "wall_artillery", "bush_scout", "counter")
+HERO_BIAS_BOUND = (-3.0, 3.0)
 
 
 def baseline(style="balanced"):
-    options=STYLES[style]
-    return {"protocol":e.PROTOCOL,"balance":e.BALANCE,**{group:dict(values)|{k:v for k,v in options.items() if k in values}
-                                     for group,values in FIELDS.items()}}
+    options = STYLES[style]
+    return {
+        "protocol": e.PROTOCOL,
+        "balance": e.BALANCE,
+        **{
+            group: dict(values) | {k: v for k, v in options.items() if k in values}
+            for group, values in FIELDS.items()
+        },
+        "mode_coach": {},
+        "hero_bias": {},
+    }
 
 
 def load(path):
-    result=baseline()
-    if path is None: return result
-    raw=json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(raw,dict) or raw.get("protocol")!=e.PROTOCOL:
+    result = baseline()
+    if path is None:
+        return result
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict) or raw.get("protocol") != e.PROTOCOL:
         raise ValueError("2D 策略需要 protocol: 2。")
-    for group,defaults in FIELDS.items():
-        weights=raw.get(group,{})
-        if not isinstance(weights,dict) or set(weights)-set(defaults):
-            raise ValueError(group+" 有未知字段。")
-        for key,value in weights.items():
-            low,high=BOUNDS[key]
-            if type(value) not in (int,float) or not low<=value<=high:
+    for group, defaults in FIELDS.items():
+        weights = raw.get(group, {})
+        if not isinstance(weights, dict) or set(weights) - set(defaults):
+            raise ValueError(group + " 有未知字段。")
+        for key, value in weights.items():
+            low, high = BOUNDS[key]
+            if type(value) not in (int, float) or not low <= value <= high:
                 raise ValueError(f"{group}.{key} 需要为 {low} 至 {high} 的数字。")
         result[group].update(weights)
+    if "mode_coach" in raw:
+        mc = raw["mode_coach"]
+        if not isinstance(mc, dict):
+            raise ValueError("mode_coach 必须是按模式名映射的对象。")
+        clean_mc = {}
+        for mode_name, overrides in mc.items():
+            if not isinstance(overrides, dict) or set(overrides) - set(COACH):
+                raise ValueError(f"mode_coach.{mode_name} 有未知字段。")
+            clean_ov = {}
+            for k, v in overrides.items():
+                low, high = BOUNDS[k]
+                if type(v) not in (int, float) or not low <= v <= high:
+                    raise ValueError(f"mode_coach.{mode_name}.{k} 超出范围 {low}..{high}。")
+                clean_ov[k] = float(v)
+            clean_mc[mode_name] = clean_ov
+        result["mode_coach"] = clean_mc
+    if "hero_bias" in raw:
+        hb = raw["hero_bias"]
+        if not isinstance(hb, dict):
+            raise ValueError("hero_bias 必须是英雄 ID 到偏置分的对象。")
+        clean_hb = {}
+        lo, hi = HERO_BIAS_BOUND
+        for hid, v in hb.items():
+            if hid not in e.ROSTER:
+                raise ValueError(f"hero_bias 包含未知英雄：{hid}")
+            if type(v) not in (int, float) or not lo <= v <= hi:
+                raise ValueError(f"hero_bias.{hid} 需要为 {lo} 至 {hi} 的数字。")
+            clean_hb[hid] = float(v)
+        result["hero_bias"] = clean_hb
     return result
 
 
-def mutate(profile,rng):
-    new={key:value.copy() if isinstance(value,dict) else value for key,value in profile.items()}
-    group=rng.choice(list(FIELDS))
-    for key in rng.sample(list(FIELDS[group]),rng.randint(1,2)):
-        low,high=BOUNDS[key]
-        value=new[group][key]+rng.gauss(0,(high-low)*.17)
-        new[group][key]=round(max(low,min(high,value)),4)
+def mutate(profile, rng):
+    new = {
+        "protocol": profile["protocol"],
+        "balance": profile.get("balance", e.BALANCE),
+        "pilot": dict(profile["pilot"]),
+        "coach": dict(profile["coach"]),
+        "mode_coach": {m: dict(v) for m, v in profile.get("mode_coach", {}).items()},
+        "hero_bias": dict(profile.get("hero_bias", {})),
+    }
+    roll = rng.random()
+    if roll < 0.42:
+        # Mutate pilot micro weights
+        for key in rng.sample(list(PILOT), rng.randint(1, 2)):
+            low, high = BOUNDS[key]
+            val = new["pilot"][key] + rng.gauss(0, (high - low) * .16)
+            new["pilot"][key] = round(max(low, min(high, val)), 4)
+    elif roll < 0.76:
+        # Mutate global coach weights
+        for key in rng.sample(list(COACH), rng.randint(1, 2)):
+            low, high = BOUNDS[key]
+            val = new["coach"][key] + rng.gauss(0, (high - low) * .16)
+            new["coach"][key] = round(max(low, min(high, val)), 4)
+    elif roll < 0.90:
+        # Mutate mode-specific coach override
+        mode = rng.choice(CORE_MODES)
+        key = rng.choice(MODE_COACH_KEYS)
+        low, high = BOUNDS[key]
+        base_val = new["mode_coach"].get(mode, {}).get(key, new["coach"][key])
+        val = round(max(low, min(high, base_val + rng.gauss(0, (high - low) * .18))), 4)
+        new["mode_coach"].setdefault(mode, {})[key] = val
+    else:
+        # Mutate per-hero meta bias for 1-3 heroes
+        lo, hi = HERO_BIAS_BOUND
+        for hid in rng.sample(list(e.ROSTER), rng.randint(1, 3)):
+            cur = new["hero_bias"].get(hid, 0.0)
+            val = round(max(lo, min(hi, cur + rng.gauss(0, .55))), 4)
+            new["hero_bias"][hid] = val
     return new
 
 
-def coach(state,side,weights):
-    taken=state["picks"][side]
-    info=e.MAPS[state["map"]]
-    ban=e.draft_actor(state)[1]=="ban"
-    wall_amount,_,water=info["density"]
-
-    def rating(hero):
-        kind=e.ROSTER[hero]["role"]
-        hp,speed,reach,damage,*_=e.roster_stats(hero)
-        value=info["effect"].get(hero,0)/35*weights["map_weight"]
-        value+=hp*.00008+speed*.3+damage*.00027+reach*.22*weights["reach"]
-        if kind=="Marksman": value-=3.5*(wall_amount+water*.3)
-        if kind=="Tank": value+=1.7*wall_amount
-        if not ban: value-=weights["diversity"]*sum(e.ROSTER[g]["role"]==kind for g in taken)
-        return value
-
-    return max(e.available(state),key=rating)
+def _effective_coach_weights(profile, mode):
+    w = dict(profile["coach"])
+    mc = profile.get("mode_coach", {}).get(mode)
+    if mc:
+        w.update(mc)
+    return w
 
 
-def waypoint(state,start,dst,hero=None):
-    if e.can_move(state,start,dst,hero):
+def rate_hero(map_id, hero, taken, enemy_picks, profile, is_ban=False):
+    info = e.MAPS[map_id]
+    mode = info["mode"]
+    weights = _effective_coach_weights(profile, mode)
+    bias_map = profile.get("hero_bias", {})
+    wall_amount, grass_amount, water = info["density"]
+
+    prof = e.ROSTER[hero]
+    kind = prof["role"]
+    mechs = e.hero_mechs(hero)
+    stype = e.hero_super(hero)
+    hp, speed, reach, damage, p_speed, interval = e.roster_stats(hero)
+    dps = damage / max(0.35, interval)
+
+    value = info["effect"].get(hero, 0) / 35 * weights["map_weight"]
+    value += bias_map.get(hero, 0.0)
+    value += hp * .000065 + (speed - 2.3) * 1.15 * weights["speed"] + dps * .00018 + reach * .20 * weights["reach"]
+
+    # Terrain synergy
+    if kind == "Marksman":
+        value -= 3.2 * wall_amount
+    if kind == "Tank":
+        value += 1.5 * wall_amount + 0.8 * grass_amount
+    if "over_wall" in mechs or hero in e.WALL_BREAKERS:
+        value += 3.8 * wall_amount * weights["wall_artillery"]
+    if "water_walk" in mechs:
+        value += 5.5 * water * weights["water_trait"]
+    if "pierce" in mechs or "close_range_scale" in mechs or hero in e.STEALTH_HEROES:
+        value += 2.6 * grass_amount * weights["bush_scout"]
+
+    # Mode-intrinsic synergy
+    if mode == "heist":
+        value += dps * .00022 + (0.6 if hero in e.WALL_BREAKERS or stype == "summon" else 0.0)
+    elif mode == "brawlBall":
+        value += hp * .00005 + (speed - 2.4) * .8 + (0.5 if hero in e.WALL_BREAKERS else 0.0)
+    elif mode in ("bounty", "knockout"):
+        value += reach * .14 + (0.5 if stype in ("pierce_beam", "leap") else 0.0)
+    elif mode == "hotZone":
+        value += hp * .00004 + (0.55 if stype in ("heal", "shield", "summon") else 0.0)
+
+    # Counter-pick against already-picked opponents
+    if enemy_picks and not is_ban:
+        cw = weights["counter"]
+        e_tanks = sum(e.ROSTER[g]["role"] == "Tank" or e.roster_stats(g)[0] >= 9500 for g in enemy_picks)
+        e_long = sum(e.roster_stats(g)[2] >= 8.5 for g in enemy_picks)
+        e_slow = sum(e.roster_stats(g)[1] <= 2.35 for g in enemy_picks)
+        e_short = sum(e.roster_stats(g)[2] <= 4.5 for g in enemy_picks)
+        if e_tanks:
+            if dps >= 2600 or "slow" in mechs or "close_range_scale" in mechs or reach >= 8.5:
+                value += .42 * e_tanks * cw
+        if e_long:
+            if "over_wall" in mechs or stype in ("leap", "dash") or speed >= 2.75 or hero in e.STEALTH_HEROES:
+                value += .40 * e_long * cw
+        if e_slow:
+            # Fast strafers / throwers punish slow turrets like 8-Bit
+            if speed >= 2.65 or "over_wall" in mechs or "bounce" in mechs:
+                value += .48 * e_slow * cw
+        if e_short:
+            if reach >= 8.0 or "slow" in mechs:
+                value += .36 * e_short * cw
+
+    if is_ban:
+        value *= weights["ban_power"]
+    else:
+        value -= weights["diversity"] * sum(e.ROSTER[g]["role"] == kind for g in taken)
+    return value
+
+
+def coach(state, side, profile):
+    taken = state["picks"][side]
+    enemy_picks = state["picks"][e.other(side)]
+    is_ban = e.draft_actor(state)[1] == "ban"
+    # Support legacy callers passing only the coach weights dict
+    if "coach" not in profile:
+        profile = baseline() | {"coach": dict(COACH) | profile}
+    return max(
+        e.available(state),
+        key=lambda hero: rate_hero(state["map"], hero, taken, enemy_picks, profile, is_ban=is_ban),
+    )
+
+
+def coach_report(profile, map_id=None, mode=None, top_n=10):
+    """Export human-readable Ban & Pick recommendations for a map or all 6 core modes."""
+    targets = []
+    if map_id:
+        targets.append(map_id)
+    elif mode:
+        targets.extend([k for k, v in e.MAPS.items() if v["mode"] == mode and v.get("ranked")][:3]
+                       or [k for k, v in e.MAPS.items() if v["mode"] == mode][:3])
+    else:
+        for m in CORE_MODES:
+            rep = next((k for k, v in e.MAPS.items() if v["mode"] == m and v.get("ranked")), None)
+            if rep:
+                targets.append(rep)
+    out = []
+    for mid in targets:
+        info = e.MAPS[mid]
+        picks = sorted(
+            e.ROSTER,
+            key=lambda h: rate_hero(mid, h, [], [], profile, is_ban=False),
+            reverse=True,
+        )[:top_n]
+        bans = sorted(
+            e.ROSTER,
+            key=lambda h: rate_hero(mid, h, [], [], profile, is_ban=True),
+            reverse=True,
+        )[:5]
+        out.append({
+            "map": mid,
+            "map_name": info["name"],
+            "mode": info["modeCn"],
+            "top_bans": [{"hero": h, "name": e.ROSTER[h]["name"], "role": e.ROSTER[h]["roleCn"]} for h in bans],
+            "top_picks": [{"hero": h, "name": e.ROSTER[h]["name"], "role": e.ROSTER[h]["roleCn"]} for h in picks],
+        })
+    return out
+
+
+def waypoint(state, start, dst, hero=None):
+    if e.can_move(state, start, dst, hero):
         return dst
-    candidates=[]
-    blocks=state["geometry"]["walls"]+([] if hero and "water_walk" in e.hero_mechs(hero) else state["geometry"].get("water",[]))
-    for x,y,w,h in blocks:
-        delta=e.RADIUS+.19
-        for pos in ([x-delta,y-delta],[x+w+delta,y-delta],
-                    [x-delta,y+h+delta],[x+w+delta,y+h+delta]):
-            if e.distance(start,pos)>.28 and e.can_move(state,start,pos,hero):
-                viable = e.can_move(state,pos,dst,hero)
-                candidates.append((e.distance(start,pos)+e.distance(pos,dst)+(0 if viable else 3.2),pos))
+    candidates = []
+    blocks = state["geometry"]["walls"] + ([] if hero and "water_walk" in e.hero_mechs(hero) else state["geometry"].get("water", []))
+    for x, y, w, h in blocks:
+        delta = e.RADIUS + .19
+        for pos in ([x - delta, y - delta], [x + w + delta, y - delta],
+                    [x - delta, y + h + delta], [x + w + delta, y + h + delta]):
+            if e.distance(start, pos) > .28 and e.can_move(state, start, pos, hero):
+                viable = e.can_move(state, pos, dst, hero)
+                candidates.append((e.distance(start, pos) + e.distance(pos, dst) + (0 if viable else 3.2), pos))
     if candidates:
-        return min(candidates,key=lambda row:row[0])[1]
+        return min(candidates, key=lambda row: row[0])[1]
     return dst
 
 
-def gem_positions(state,side,weights):
-    units={uid:u for uid,u in state["units"].items() if u["hp"]>0}
-    ours=[(uid,u) for uid,u in units.items() if uid[0]==side]
+def dodge_vector(state, pos, side, hero, dodge_w):
+    """Compute lateral sidestep vector away from incoming enemy bullets."""
+    if dodge_w <= 0.02 or not state["bullets"]:
+        return None
+    best_threat = None
+    best_t = 1.6
+    px, py = pos
+    for b in state["bullets"]:
+        if b["side"] == side:
+            continue
+        bx, by = b["pos"]
+        vx, vy = b["vec"]
+        spd = max(1.0, b["speed"])
+        dx, dy = px - bx, py - by
+        # Project unit onto bullet ray
+        along = dx * vx + dy * vy
+        if along < -0.2 or along > b["left"] + 0.6:
+            continue
+        t_hit = along / spd
+        if t_hit > best_t:
+            continue
+        perp = abs(dx * (-vy) + dy * vx)
+        if perp <= e.RADIUS + 0.65:
+            best_t = t_hit
+            # Choose perpendicular side away from ray centerline
+            sign = 1.0 if (dx * (-vy) + dy * vx) >= 0 else -1.0
+            best_threat = (sign * (-vy), sign * vx)
+    if best_threat is None:
+        return None
+    step = min(2.0, 0.95 * dodge_w)
+    cand1 = [max(e.RADIUS, min(e.WIDTH - e.RADIUS, px + best_threat[0] * step)),
+             max(e.RADIUS, min(e.HEIGHT - e.RADIUS, py + best_threat[1] * step))]
+    if e.can_move(state, pos, cand1, hero):
+        return cand1
+    cand2 = [max(e.RADIUS, min(e.WIDTH - e.RADIUS, px - best_threat[0] * step)),
+             max(e.RADIUS, min(e.HEIGHT - e.RADIUS, py - best_threat[1] * step))]
+    if e.can_move(state, pos, cand2, hero):
+        return cand2
+    return None
+
+
+def strafe_point(state, pos, rival_pos, destination, reach, hero, weights, seat):
+    """Keep moving laterally & maintaining ideal kiting range instead of standing still."""
+    dx = pos[0] - rival_pos[0]
+    dy = pos[1] - rival_pos[1]
+    dist = math.hypot(dx, dy)
+    if dist < 1e-4:
+        return destination
+    nx, ny = dx / dist, dy / dist
+    # Alternate strafe direction every 2 rounds + seat offset for unpredictable juking
+    phase = 1.0 if ((state["round"] // 2 + seat) % 2 == 0) else -1.0
+    tx, ty = -ny * phase, nx * phase
+    desired_dist = reach * weights["range"]
+    radial = 0.0
+    if dist < desired_dist * 0.85:
+        radial = 0.9
+    elif dist > desired_dist * 1.05:
+        radial = -0.6
+    amp = max(0.35, weights["strafe"] * 1.15)
+    # Blend toward objective destination slightly so units don't drift off objective
+    ox, oy = destination[0] - pos[0], destination[1] - pos[1]
+    od = math.hypot(ox, oy)
+    bx, by = (ox / od * 0.45, oy / od * 0.45) if od > 0.4 else (0.0, 0.0)
+    cand = [
+        max(e.RADIUS, min(e.WIDTH - e.RADIUS, pos[0] + tx * amp + nx * radial + bx)),
+        max(e.RADIUS, min(e.HEIGHT - e.RADIUS, pos[1] + ty * amp + ny * radial + by)),
+    ]
+    if e.can_move(state, pos, cand, hero):
+        return cand
+    alt = [
+        max(e.RADIUS, min(e.WIDTH - e.RADIUS, pos[0] - tx * amp + nx * radial)),
+        max(e.RADIUS, min(e.HEIGHT - e.RADIUS, pos[1] - ty * amp + ny * radial)),
+    ]
+    return alt if e.can_move(state, pos, alt, hero) else destination
+
+
+def lead_aim(pos, rival, p_speed, lead_w):
+    """Predict target intercept point using target velocity and projectile speed."""
+    vx, vy = rival.get("vel", (0.0, 0.0))
+    if lead_w <= 0.05 or (abs(vx) < 0.05 and abs(vy) < 0.05):
+        return None
+    dist = e.distance(pos, rival["pos"])
+    t_fly = min(0.85, dist / max(4.0, p_speed)) * lead_w
+    ax = max(0.2, min(e.WIDTH - 0.2, rival["pos"][0] + vx * t_fly))
+    ay = max(0.2, min(e.HEIGHT - 0.2, rival["pos"][1] + vy * t_fly))
+    return [round(ax, 3), round(ay, 3)]
+
+
+def scout_bush_aim(state, pos, reach, hero, side, scout_w):
+    """When enemies are hidden in fog-of-war, fire a scouting shot into nearby bushes."""
+    if scout_w <= 0.05:
+        return None
+    hidden_exists = any(
+        uid[0] != side and u["hp"] > 0 and not e.is_detected(state, uid, side)
+        for uid, u in state["units"].items()
+    )
+    if not hidden_exists:
+        return None
+    candidates = []
+    for x, y, w, h in state["geometry"]["cover"]:
+        cx, cy = x + w / 2, y + h / 2
+        d = e.distance(pos, (cx, cy))
+        if 1.2 <= d <= reach * 0.95 and e.line_of_fire(state, pos, (cx, cy), hero):
+            candidates.append((d, [round(cx, 3), round(cy, 3)]))
+    if not candidates:
+        return None
+    # Deterministic cadence controlled by scout_w
+    if (state["round"] + int(pos[1])) % max(1, round(3.0 - scout_w * 1.4)) != 0:
+        return None
+    return min(candidates, key=lambda row: row[0])[1]
+
+
+def gem_positions(state, side, weights):
+    units = {uid: u for uid, u in state["units"].items() if u["hp"] > 0}
+    ours = [(uid, u) for uid, u in units.items() if uid[0] == side]
     if not ours:
         return {}
-    mine=state["geometry"]["mine"]
-    objective=state["gem_state"]
-    own_dir=-1 if side=="A" else 1
-    if objective["leader"]==side:
-        carrier_id,carrier=max(ours,key=lambda v:v[1]["gems"])
-        home=[mine[0]+own_dir*(3.2+weights["relay"]*1.9),mine[1]]
-        return {uid:home if uid==carrier_id else [home[0]-own_dir*1.9,home[1]+(-1 if uid[-1]=="0" else 1)*1.65]
-                for uid,_ in ours}
-    if objective["leader"]==e.other(side):
-        opponents=[(uid,u) for uid,u in units.items() if uid[0]!=side and e.is_detected(state,uid,side)]
+    mine = state["geometry"]["mine"]
+    objective = state["gem_state"]
+    own_dir = -1 if side == "A" else 1
+    if objective["leader"] == side:
+        carrier_id, _ = max(ours, key=lambda v: v[1]["gems"])
+        home = [mine[0] + own_dir * (3.2 + weights["relay"] * 1.9), mine[1]]
+        return {
+            uid: home if uid == carrier_id else [home[0] - own_dir * 1.9, home[1] + (-1 if uid[-1] == "0" else 1) * 1.65]
+            for uid, _ in ours
+        }
+    if objective["leader"] == e.other(side):
+        opponents = [(uid, u) for uid, u in units.items() if uid[0] != side and e.is_detected(state, uid, side)]
         if opponents:
-            _,carrier=max(opponents,key=lambda v:v[1]["gems"])
-            return {uid:[min(e.WIDTH-1,max(1,carrier["pos"][0]+own_dir*.9)),
-                         min(e.HEIGHT-1,max(1,carrier["pos"][1]+(seat-1)*.75))]
-                    for seat,(uid,_) in enumerate(ours)}
-    pick=mine
+            _, carrier = max(opponents, key=lambda v: v[1]["gems"])
+            return {
+                uid: [min(e.WIDTH - 1, max(1, carrier["pos"][0] + own_dir * .9)),
+                      min(e.HEIGHT - 1, max(1, carrier["pos"][1] + (seat - 1) * .75))]
+                for seat, (uid, _) in enumerate(ours)
+            }
+    pick = mine
     if objective["ground"]:
-        pick=max(objective["ground"],key=lambda item:
-                 item["count"]*2 + 1/(1+e.distance(item["pos"],mine)))["pos"]
-    collector=min(ours,key=lambda v:e.distance(v[1]["pos"],pick)-.18*v[1]["gems"])[0]
-    return {uid:pick if uid==collector else [mine[0]+own_dir*.9,mine[1]+(-1 if seat==0 else 1)*1.45]
-            for seat,(uid,_) in enumerate(ours)}
+        pick = max(objective["ground"], key=lambda item:
+                   item["count"] * 2 + 1 / (1 + e.distance(item["pos"], mine)))["pos"]
+    collector = min(ours, key=lambda v: e.distance(v[1]["pos"], pick) - .18 * v[1]["gems"])[0]
+    return {
+        uid: pick if uid == collector else [mine[0] + own_dir * .9, mine[1] + (-1 if seat == 0 else 1) * 1.45]
+        for seat, (uid, _) in enumerate(ours)
+    }
 
 
-def mode_destination(state,side,seat,uid,pos,weights):
-    mode=state["mode"]
-    own_dir=-1 if side=="A" else 1
-    if mode=="heist":
-        esafe=state["heist_state"]["safes"][e.other(side)]["pos"]
-        osafe=state["heist_state"]["safes"][side]["pos"]
-        if seat==2:
-            return [osafe[0]-own_dir*3.5,osafe[1]]
-        return [esafe[0]+own_dir*2.6,max(1.5,min(e.HEIGHT-1.5,esafe[1]+(seat-.5)*2.0))]
-    if mode=="hotZone":
-        sites=state["geometry"]["sites"]
-        prog=state["hotzone_state"]["progress"][side]
-        open_sites=[sites[i] for i,p in enumerate(prog) if p<100.0] or sites
-        target=open_sites[seat%len(open_sites)]
-        return [target[0]+own_dir*.5,target[1]+(seat-1)*.45]
-    if mode=="bounty":
-        bs=state["bounty_state"]["blue_star"]
-        if bs["holder"] is None and seat==1:
+def mode_destination(state, side, seat, uid, pos, weights):
+    mode = state["mode"]
+    own_dir = -1 if side == "A" else 1
+    if mode == "heist":
+        esafe = state["heist_state"]["safes"][e.other(side)]["pos"]
+        osafe = state["heist_state"]["safes"][side]["pos"]
+        if seat == 2:
+            return [osafe[0] - own_dir * 3.5, osafe[1]]
+        return [esafe[0] + own_dir * 2.6, max(1.5, min(e.HEIGHT - 1.5, esafe[1] + (seat - .5) * 2.0))]
+    if mode == "hotZone":
+        sites = state["geometry"]["sites"]
+        prog = state["hotzone_state"]["progress"][side]
+        open_sites = [sites[i] for i, p in enumerate(prog) if p < 100.0] or sites
+        target = open_sites[seat % len(open_sites)]
+        return [target[0] + own_dir * .5, target[1] + (seat - 1) * .45]
+    if mode == "bounty":
+        bs = state["bounty_state"]["blue_star"]
+        if bs["holder"] is None and seat == 1:
             return list(bs["pos"])
-        return [e.WIDTH/2+own_dir*2.2,3.0+seat*4.0]
-    if mode=="knockout":
-        g=state["knockout_state"]["gas"]+1.6
-        tx=max(g,min(e.WIDTH-g,e.WIDTH/2+own_dir*1.8))
-        ty=max(g,min(e.HEIGHT-g,3.2+seat*3.8))
-        return [tx,ty]
-    if mode=="brawlBall":
-        ball=state["ball_state"]
-        if ball["carrier"]==uid:
-            return [e.WIDTH-1.0 if side=="A" else 1.0,e.HEIGHT/2]
-        if seat==1 or ball["carrier"] is None:
+        return [e.WIDTH / 2 + own_dir * 2.2, 3.0 + seat * 4.0]
+    if mode == "knockout":
+        g = state["knockout_state"]["gas"] + 1.6
+        tx = max(g, min(e.WIDTH - g, e.WIDTH / 2 + own_dir * 1.8))
+        ty = max(g, min(e.HEIGHT - g, 3.2 + seat * 3.8))
+        return [tx, ty]
+    if mode == "brawlBall":
+        ball = state["ball_state"]
+        if ball["carrier"] == uid:
+            return [e.WIDTH - 1.0 if side == "A" else 1.0, e.HEIGHT / 2]
+        if seat == 1 or ball["carrier"] is None:
             return list(ball["pos"])
-        return [max(2.0,min(e.WIDTH-2.0,ball["pos"][0]-own_dir*2.0)),max(2.0,min(e.HEIGHT-2.0,ball["pos"][1]+(-2.0 if seat==0 else 2.0)))]
-    sites=state["geometry"]["sites"]
+        return [max(2.0, min(e.WIDTH - 2.0, ball["pos"][0] - own_dir * 2.0)),
+                max(2.0, min(e.HEIGHT - 2.0, ball["pos"][1] + (-2.0 if seat == 0 else 2.0)))]
+    sites = state["geometry"]["sites"]
     if not sites:
-        return [e.WIDTH/2+own_dir*1.5,3.5+seat*3.5]
-    relay=e.active_site(state)
-    primary=sites[seat%len(sites)]
-    hot=sites[relay] if 0<=relay<len(sites) else primary
-    dest=hot if e.distance(pos,hot)<e.distance(pos,primary)*(1+weights["relay"])-.4 else primary
-    return [dest[0]+(-.62 if side=="A" else .62),dest[1]+(seat-1)*.39]
+        return [e.WIDTH / 2 + own_dir * 1.5, 3.5 + seat * 3.5]
+    relay = e.active_site(state)
+    primary = sites[seat % len(sites)]
+    hot = sites[relay] if 0 <= relay < len(sites) else primary
+    dest = hot if e.distance(pos, hot) < e.distance(pos, primary) * (1 + weights["relay"]) - .4 else primary
+    return [dest[0] + (-.62 if side == "A" else .62), dest[1] + (seat - 1) * .39]
 
 
-def orders(state,side,weights):
-    units=state["units"]
-    # Respect true fog-of-war: only see detected enemies!
-    enemy=[(uid,u) for uid,u in units.items() if uid[0]!=side and u["hp"]>0 and e.is_detected(state,uid,side)]
-    is_gem=state["mode"]=="gemGrab"
-    gem_plan=gem_positions(state,side,weights) if is_gem else {}
-    result={}
-    for seat,uid in enumerate(e.unit_ids(side)):
-        unit=units[uid]
-        if not unit["hp"]: continue
-        pos=unit["pos"]
-        hp,_,reach,_,_,_=e.roster_stats(unit["hero"])
-        if is_gem:
-            destination=gem_plan[uid]
-        else:
-            destination=mode_destination(state,side,seat,uid,pos,weights)
-        if e.distance(pos,destination)<=.18: destination=pos
-        # Move along the nearest clear route while tracking a visible enemy inside weapon range.
-        opponents=[(id,target) for id,target in enemy if e.distance(pos,target["pos"])<=reach*1.02 and e.line_of_fire(state,pos,target["pos"],unit["hero"])]
+def orders(state, side, weights):
+    w = dict(PILOT) | weights
+    units = state["units"]
+    enemy = [(uid, u) for uid, u in units.items() if uid[0] != side and u["hp"] > 0 and e.is_detected(state, uid, side)]
+    is_gem = state["mode"] == "gemGrab"
+    gem_plan = gem_positions(state, side, w) if is_gem else {}
+    ball_carrier = state.get("ball_state", {}).get("carrier")
+    result = {}
+    for seat, uid in enumerate(e.unit_ids(side)):
+        unit = units[uid]
+        if not unit["hp"]:
+            continue
+        pos = unit["pos"]
+        hero = unit["hero"]
+        hp, _, reach, _, p_speed, _ = e.roster_stats(hero)
+        destination = gem_plan[uid] if is_gem else mode_destination(state, side, seat, uid, pos, w)
+        if e.distance(pos, destination) <= .18:
+            destination = pos
+
+        # 1. Real-time bullet dodging takes priority when a projectile threatens us
+        evade = dodge_vector(state, pos, side, hero, w["dodge"])
+
+        # 2. Target selection with low-HP finish & objective-carrier focus
+        opponents = [
+            (tid, target) for tid, target in enemy
+            if e.distance(pos, target["pos"]) <= reach * 1.04 and e.line_of_fire(state, pos, target["pos"], hero)
+        ]
         if opponents:
-            target, rival=min(opponents,key=lambda pair:e.distance(pos,pair[1]["pos"])+.0016*pair[1]["hp"]-.52*pair[1].get("gems",0))
-            if unit["hp"]<hp*.23*weights["risk"] and e.distance(pos,rival["pos"])<reach*.72:
-                angle=math.atan2(pos[1]-rival["pos"][1],pos[0]-rival["pos"][0])
-                opts=[[pos[0]+1.4*math.cos(angle+turn),pos[1]+1.4*math.sin(angle+turn)] for turn in (0,.7,-.7)]
-                destination=next((v for v in opts if e.can_move(state,pos,v,unit["hero"])),pos)
-            elif not is_gem and state["mode"]!="brawlBall" and e.distance(pos,rival["pos"]) < reach*weights["range"] and e.distance(pos,destination)<1.0:
-                destination=pos
-            action={"target":target,"fire":True}
-        elif state["mode"]=="heist":
-            esafe=state["heist_state"]["safes"][e.other(side)]["pos"]
-            if e.distance(pos,esafe)<=reach*1.05 and e.line_of_fire(state,pos,esafe,unit["hero"]):
-                action={"aim_at":esafe,"fire":True}
-            elif enemy:
-                target,rival=min(enemy,key=lambda pair:e.distance(pos,pair[1]["pos"]))
-                action={"target":target,"fire":e.line_of_fire(state,pos,rival["pos"],unit["hero"]) and e.distance(pos,rival["pos"])<=reach+1.3}
+            def threat_key(pair):
+                tid, t = pair
+                thp = e.roster_stats(t["hero"])[0]
+                hp_ratio = t["hp"] / max(1, thp)
+                obj_val = t.get("gems", 0) * .65 + (2.5 if tid == ball_carrier else 0.0) + max(0, t.get("bounty", 2) - 2) * .5
+                return e.distance(pos, t["pos"]) + hp_ratio * 3.5 * w["focus_low"] - obj_val * w["focus_obj"]
+
+            target, rival = min(opponents, key=threat_key)
+            if evade is not None:
+                destination = evade
+            elif (unit["hp"] < hp * .28 * w["risk"] or unit["ammo"] == 0) and e.distance(pos, rival["pos"]) < reach * .78:
+                angle = math.atan2(pos[1] - rival["pos"][1], pos[0] - rival["pos"][0])
+                opts = [[pos[0] + 1.6 * math.cos(angle + turn), pos[1] + 1.6 * math.sin(angle + turn)] for turn in (0, .7, -.7)]
+                destination = next((v for v in opts if e.can_move(state, pos, v, hero)), pos)
+            elif state["mode"] != "brawlBall" or ball_carrier != uid:
+                # Active combat strafing & kiting instead of standing still!
+                destination = strafe_point(state, pos, rival["pos"], destination, reach, hero, w, seat)
+
+            predicted = lead_aim(pos, rival, p_speed, w["lead"])
+            if predicted is not None and e.line_of_fire(state, pos, predicted, hero):
+                action = {"aim_at": predicted, "fire": True}
             else:
-                action={"fire":False}
+                action = {"target": target, "fire": True}
+        elif state["mode"] == "heist":
+            esafe = state["heist_state"]["safes"][e.other(side)]["pos"]
+            if evade is not None:
+                destination = evade
+            if e.distance(pos, esafe) <= reach * 1.05 and e.line_of_fire(state, pos, esafe, hero):
+                action = {"aim_at": esafe, "fire": True}
+            elif enemy:
+                target, rival = min(enemy, key=lambda pair: e.distance(pos, pair[1]["pos"]))
+                action = {"target": target, "fire": e.line_of_fire(state, pos, rival["pos"], hero) and e.distance(pos, rival["pos"]) <= reach + 1.3}
+            else:
+                scout_pt = scout_bush_aim(state, pos, reach, hero, side, w["scout"])
+                action = {"aim_at": scout_pt, "fire": True} if scout_pt else {"fire": False}
         elif enemy:
-            target,rival=min(enemy,key=lambda pair:e.distance(pos,pair[1]["pos"]))
-            action={"target":target,"fire":e.line_of_fire(state,pos,rival["pos"],unit["hero"]) and e.distance(pos,rival["pos"])<=reach+1.3}
+            if evade is not None:
+                destination = evade
+            target, rival = min(enemy, key=lambda pair: e.distance(pos, pair[1]["pos"]))
+            can_poke = e.line_of_fire(state, pos, rival["pos"], hero) and e.distance(pos, rival["pos"]) <= reach + 1.3
+            predicted = lead_aim(pos, rival, p_speed, w["lead"]) if can_poke else None
+            if predicted is not None and e.line_of_fire(state, pos, predicted, hero):
+                action = {"aim_at": predicted, "fire": True}
+            else:
+                action = {"target": target, "fire": can_poke}
         else:
-            action={"fire":False}
-        result[uid]={"move_to":list(waypoint(state,pos,destination,unit["hero"])),**action}
+            if evade is not None:
+                destination = evade
+            scout_pt = scout_bush_aim(state, pos, reach, hero, side, w["scout"])
+            action = {"aim_at": scout_pt, "fire": True} if scout_pt else {"fire": False}
+
+        result[uid] = {"move_to": list(waypoint(state, pos, destination, hero)), **action}
     return result
 
 
-def decision(state,side,profile):
-    if not e.can_submit(state,side):
+def decision(state, side, profile):
+    if not e.can_submit(state, side):
         raise ValueError("当前不能为该阵营提交。")
-    packet={"revision":state["revision"]}
-    if state["phase"]=="draft":
-        packet["hero"]=coach(state,side,profile["coach"])
+    packet = {"revision": state["revision"]}
+    if state["phase"] == "draft":
+        packet["hero"] = coach(state, side, profile)
     else:
-        packet["actions"]=orders(state,side,profile["pilot"])
+        packet["actions"] = orders(state, side, profile["pilot"])
     return packet
 
 
-def run_match(map_id,seed,players,first=None,*,fast=False):
-    state=e.make_match(map_id,seed,first)
-    if fast: state["fast"]=True
-    while state["phase"]=="draft":
-        side,_=e.draft_actor(state)
-        e.submit(state,side,decision(state,side,players[side]))
-    while state["phase"]=="battle":
+def run_match(map_id, seed, players, first=None, *, fast=False):
+    state = e.make_match(map_id, seed, first)
+    if fast:
+        state["fast"] = True
+    while state["phase"] == "draft":
+        side, _ = e.draft_actor(state)
+        e.submit(state, side, decision(state, side, players[side]))
+    while state["phase"] == "battle":
         for side in e.SIDES:
-            e.submit(state,side,decision(state,side,players[side]))
+            e.submit(state, side, decision(state, side, players[side]))
     return state
 
 
-def run_match_fast(map_id,seed,players):
-    return run_match(map_id,seed,players,fast=True)
+def run_match_fast(map_id, seed, players):
+    return run_match(map_id, seed, players, fast=True)

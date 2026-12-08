@@ -14,7 +14,8 @@
    - 共 **111 位英雄**（含全部手册特性：水面移动、越墙投掷、穿透、反弹、吸血、距离增减伤、持续毒伤、减速、各类大招充能与 7 类超级技能）。
    - 共 **261 张地图（29 个模式）**，其中宝石争霸、金库攻防、热点争夺、赏金猎人、极限淘汰赛、乱斗足球均采用独立规则。
    - **真实视野与隐身**：草丛默认隐藏敌方（近身 2 格 / 开火 / 受伤显形），技能隐身近身 4 格显形。
-   - 可运行 `python3 arena2d.py rules` 查看完整规则与字段。
+   - **v3 战队微操与深度教练**：选手支持实时躲弹（`dodge`）、动态走A拉扯（`strafe`）、提前量预判瞄准（`lead`）、主动探草（`scout`）、集火优先级（`focus_low` / `focus_obj`）；教练支持分模式权重（`mode_coach`）、反手克制（`counter`）、地形特性协同与 111 位英雄实战偏好表（`hero_bias`）。
+   - 可运行 `python3 arena2d.py rules` 查看完整规则与字段，并阅读 `pilot2d.py` 了解全部可调参数。
 2. **多进程算力**：
    - 内置训练器已支持全核多进程并行，例如：
      `python3 arena2d.py train --seconds 3500 --seed <训练种子> --mode all --out <本队目录>`
@@ -41,5 +42,9 @@
 ## 裁判开赛命令（1 小时结束后）
 
 ```bash
-python3 arena2d.py series --a 2D训练-A/policy.json --b 2D训练-B/policy.json --seed 951782 --pairs 12 --mode all --out 2D正式赛
+# 正式决赛：同地图 BO3 + 总体 BO7（自动覆盖六大核心模式，先赢 4 盘夺冠）
+python3 arena2d.py bo7 --a 2D训练-A/policy.json --b 2D训练-B/policy.json --seed 951782 --out 2D决赛-BO7
+
+# 导出冠军教练的推荐 Ban & Pick 清单
+python3 arena2d.py coach-report --policy 2D训练-A/policy.json --top 10
 ```
