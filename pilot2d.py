@@ -101,8 +101,12 @@ def load(path):
     p_obj = Path(path)
     if p_obj.suffix == ".py":
         resolved = str(p_obj.resolve())
-        _load_team_module(resolved)
-        return {"protocol": e.PROTOCOL, "balance": e.BALANCE, "custom_team": resolved}
+        mod = _load_team_module(resolved)
+        tname = getattr(mod, "TEAM_NAME", None)
+        out = {"protocol": e.PROTOCOL, "balance": e.BALANCE, "custom_team": resolved}
+        if isinstance(tname, str) and tname.strip():
+            out["name"] = tname.strip()
+        return out
     raw = json.loads(p_obj.read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or raw.get("protocol") != e.PROTOCOL:
         raise ValueError("2D 策略需要 protocol: 2。")
