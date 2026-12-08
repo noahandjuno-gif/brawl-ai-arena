@@ -19,6 +19,12 @@ canvas{display:block;width:100%;aspect-ratio:33/21;background:#182b2a;border-rad
  <label><input type="checkbox" id="show-bg" checked> 原图底图</label>
  <label>导入回放 <input type="file" id="replay" accept=".json,application/json"></label>
 </div>
+<div class="tools" id="replay-bar" hidden>
+ <label>🏆 赛事分组 <select id="replay-group"></select></label>
+ <label>选择对局 <select id="replay-pick" style="max-width:360px"></select></label>
+ <button type="button" id="replay-prev">上一局</button>
+ <button type="button" id="replay-next">下一局</button>
+</div>
 <div class="layout" id="layout" hidden>
  <div><p class="note" id="objective-status" aria-live="off"></p><canvas id="board" width="990" height="630" role="img" aria-label="俯视比赛场地"></canvas>
   <p class="legend" id="legend"></p>
@@ -600,5 +606,36 @@ if(replayParam){
    if(params.get('autoplay')==='1'){playing=true;get('play').textContent='暂停';}
  }).catch(err=>{get('status').textContent=err.message;});
 }else if(live)watch();else{sample=true;load(JSON.parse(get('demo').textContent),true);}
+// Auto-load replays_index.json for 1-click tournament replay switcher
+fetch('replays_index.json').then(r=>r.ok?r.json():null).then(groups=>{
+ if(!Array.isArray(groups)||!groups.length)return;
+ const bar=get('replay-bar'), grpSel=get('replay-group'), pickSel=get('replay-pick');
+ bar.hidden=false;
+ groups.forEach((g,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=g.group+' ('+g.items.length+'局)';grpSel.append(o);});
+ async function loadReplayPath(path){
+   try{
+     replaySourceName=path;
+     const res=await fetch(encodeURI(path));
+     if(!res.ok)throw new Error('无法读取回放：'+path);
+     const v=await res.json();
+     sample=false;live=false;load(v,true);playing=true;get('play').textContent='暂停';
+   }catch(err){get('status').textContent=err.message;}
+ }
+ function populatePicks(gi, autoLoad){
+   const items=groups[gi]?.items||[];
+   pickSel.replaceChildren();
+   items.forEach((it,idx)=>{const o=document.createElement('option');o.value=it.path;o.textContent=(idx+1)+'. '+it.label;pickSel.append(o);});
+   if(autoLoad&&items.length)loadReplayPath(items[0].path);
+ }
+ grpSel.onchange=()=>populatePicks(Number(grpSel.value),true);
+ pickSel.onchange=()=>loadReplayPath(pickSel.value);
+ get('replay-prev').onclick=()=>{if(pickSel.selectedIndex>0){pickSel.selectedIndex--;loadReplayPath(pickSel.value);}};
+ get('replay-next').onclick=()=>{if(pickSel.selectedIndex<pickSel.options.length-1){pickSel.selectedIndex++;loadReplayPath(pickSel.value);}};
+ populatePicks(0,false);
+ if(replayParam){
+   const dec=decodeURIComponent(replayParam);
+   groups.forEach((g,gi)=>{const idx=g.items.findIndex(it=>it.path===dec);if(idx>=0){grpSel.value=String(gi);populatePicks(gi,false);pickSel.selectedIndex=idx;}});
+ }
+}).catch(()=>{});
 requestAnimationFrame(paint);
 </script></body></html>
