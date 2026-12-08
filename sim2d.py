@@ -968,7 +968,7 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
             state.setdefault("portals",[]).append({
                 "a":[round(start_pos[0],2),round(start_pos[1],2)],
                 "b":[round(dest_pos[0],2),round(dest_pos[1],2)],
-                "side":side,"owner":uid,"until":tick+75,
+                "side":side,"owner":uid,"until":999999,
             })
         return
     if u["hero"] in ("cordelius","charlie"):
@@ -1412,11 +1412,11 @@ def combat_tick(state,actions):
         u["pos"]=[round(c,3) for c in next_pos]
 
     separate_units(state,alive)
-    # Process Gray bidirectional portals
+    # Process Gray bidirectional portals (allies ONLY, persistent until recast or round reset)
     active_portals=[pt for pt in state.get("portals",[]) if pt["until"]>tick]
     for pt in active_portals:
         for uid,u in alive.items():
-            if u.get("cocoon_hp",0)>0 or tick<u.get("portal_cd",0): continue
+            if uid[0]!=pt["side"] or u.get("cocoon_hp",0)>0 or tick<u.get("portal_cd",0): continue
             if distance(u["pos"],pt["a"])<=0.9:
                 u["pos"]=list(pt["b"]); u["portal_cd"]=tick+12
             elif distance(u["pos"],pt["b"])<=0.9:
@@ -1553,8 +1553,8 @@ def combat_tick(state,actions):
         # Explicit Hypercharge activation (player/AI chooses exact timing independently)
         if order.get("hyper") and u.get("hyper",0)>=100 and u.get("hyper_until",0)<=tick:
             activate_hyper(u, tick)
-        # Explicit Gadget activation (with Gadget Buffy)
-        if order.get("gadget") and tick>=u.get("gadget_cd",0):
+        # Explicit Gadget activation (disabled inside Cordelius Shadow Realm!)
+        if order.get("gadget") and tick>=u.get("gadget_cd",0) and not in_realm(u,tick):
             activate_gadget(state, uid, u, aim or order.get("move_to") or u["pos"], alive, hits, tick)
         # Brawl Ball authentic kicking: carrier must explicitly fire with ammo (>=1) or full Super
         if state["mode"]=="brawlBall" and state["ball_state"].get("carrier")==uid:
@@ -1580,7 +1580,7 @@ def combat_tick(state,actions):
                     state["ball_state"]["kick_ignore"]=uid
                     state["ball_state"]["kick_until"]=tick+3
             continue
-        if u.get("super",0)>=100 and u.get("pending_shot") is None:
+        if u.get("super",0)>=100 and u.get("pending_shot") is None and not in_realm(u,tick):
             stype=hero_super(u["hero"])
             max_hp=roster_stats(u["hero"])[0]
             super_aim=aim or u["pos"]
@@ -1650,7 +1650,12 @@ def combat_tick(state,actions):
         b_realm=in_realm(b_owner,tick) if b_owner else False
         hit_summon=None
         for uid,u in alive.items():
-            if uid[0]==b["side"] or uid in already: continue
+            if uid in already: continue
+            # Charlie cocoon: ONLY allies of the cocooned unit can shoot the cocoon to break them free!
+            if u.get("cocoon_hp",0)>0:
+                if uid[0]!=b["side"]: continue
+            elif uid[0]==b["side"]:
+                continue
             # Shadow Realm isolation: bullets only collide with units in the same realm!
             if in_realm(u,tick)!=b_realm: continue
             # Cosmo magnet mark expands friendly projectile hit radius (+0.35 tiles)
