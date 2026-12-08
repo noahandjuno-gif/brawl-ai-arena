@@ -374,7 +374,8 @@ function draw(time){
    const [sx,sy]=sm.pos, sc=teams[sm.side]||'#fff', sr=.44;
    circle(sx,sy,sr,sc+'cc');
    ctx.beginPath();ctx.arc(sx,sy,sr,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=.08;ctx.stroke();
-   const icon=sm.kind==='bear'?'熊':sm.kind==='turret'?'塔':'炮';
+   const iconMap={bear:'熊',turret:'塔',mortar:'炮',porter:'企',hatchling:'蚤',shadow:'影',doll:'偶',ego:'身'};
+   const icon=iconMap[sm.kind]||'召';
    ctx.fillStyle='#102024';ctx.font='bold .40px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(icon,sx,sy);
    const pct=Math.max(0,Math.min(1,sm.hp/Math.max(1,sm.max_hp||sm.hp)));
    ctx.fillStyle='#0d1719cc';ctx.fillRect(sx-.45,sy+sr+.06,.90,.12);

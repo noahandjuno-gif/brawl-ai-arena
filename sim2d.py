@@ -335,6 +335,7 @@ def init_unit(uid, name, mode, state=None):
          "ammo": max_ammo(name), "reload_tick": 0, "next_fire": 0, "revive": None,
          "super": 100 if "start_charged" in hero_mechs(name) else 0,
          "hyper": 0, "hyper_until": 0, "gadget_cd": 0, "boost_until": 0, "bea_charged": False,
+         "surge_stage": 0,
          "marks": {},
          "shield_until": 0, "slow_until": 0, "stun_until": 0, "mute_until": 0, "speed_until": 0,
          "poison_ticks": 0, "poison_dmg": 0,
@@ -475,8 +476,8 @@ def validate_orders(state,side,orders):
         raise ValueError("actions 必须是按本方 A0–A2 或 B0–B2 编号登记的对象。")
     result={}
     for uid,action in orders.items():
-        if not isinstance(action,dict) or set(action)-{"move_to","aim_at","target","fire","gadget","hyper"}:
-            raise ValueError(uid+" 指令只支持 move_to、aim_at、target、fire、gadget、hyper。")
+        if not isinstance(action,dict) or set(action)-{"move_to","aim_at","target","fire","gadget","hyper","super"}:
+            raise ValueError(uid+" 指令只支持 move_to、aim_at、target、fire、gadget、hyper、super。")
         fresh={}
         for field in ("move_to","aim_at"):
             if field in action: fresh[field]=clean_point(action[field])
@@ -490,6 +491,10 @@ def validate_orders(state,side,orders):
             if bfield in action and type(action[bfield]) is not bool:
                 raise ValueError(uid+f" 的 {bfield} 需要 true 或 false。")
             fresh[bfield]=action.get(bfield,False)
+        if "super" in action:
+            if type(action["super"]) is not bool:
+                raise ValueError(uid+" 的 super 需要 true 或 false。")
+            fresh["super"]=action["super"]
         if fresh["fire"] and "aim_at" not in fresh and "target" not in fresh:
             raise ValueError(uid+" 开火需要 aim_at 或 target。")
         result[uid]=fresh
@@ -640,7 +645,7 @@ def reset_positions(state):
                  revive=None,shield_until=0,slow_until=0,stun_until=0,mute_until=0,speed_until=0,
                  poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
                  root_until=0,last_combat_tick=state["tick"],pending_shot=None,
-                 hyper_until=0,boost_until=0,bea_charged=False,marks={})
+                 hyper_until=0,boost_until=0,bea_charged=False,surge_stage=0,marks={})
         if "start_charged" in hero_mechs(u["hero"]):
             u["super"]=100
 
@@ -862,31 +867,98 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
                             "over_wall":False,"pierce":u["hero"]=="gale","bounces":0,"hit":[],"is_super":True,"hyper":h_mult>1.0,
                             "super_cc":u["hero"]})
         return
+    if u["hero"]=="colt":
+        # Colt Super: 8-bullet wall-breaking piercing burst fired sequentially from muzzle (never behind!)
+        d=distance(u["pos"],aim)
+        if d>=.03:
+            direction=[(aim[i]-u["pos"][i])/d for i in range(2)]
+            break_terrain(state,advance(u["pos"],aim,min(reach*.6,d)),1.8*h_mult)
+            per_b=round(640*h_mult)
+            for bi in range(8):
+                bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":direction,"left":reach*1.3,"reach":reach*1.3,
+                                "speed":max(18,speed*1.3),"damage":per_b,"side":side,"owner":uid,"hero":"colt",
+                                "over_wall":False,"pierce":True,"bounces":0,"hit":[],"is_super":True,"hyper":h_mult>1.0,
+                                "start_tick":tick+(bi//2),"break_wall":True})
+        return
+    if u["hero"]=="mortis":
+        # Mortis Super: piercing over-wall bat swarm healing 125% of damage dealt!
+        d=distance(u["pos"],aim)
+        if d>=.03:
+            direction=[(aim[i]-u["pos"][i])/d for i in range(2)]
+            bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":direction,"left":9.5,"reach":9.5,
+                            "speed":14.0,"damage":round(1800*h_mult),"side":side,"owner":uid,"hero":"mortis",
+                            "over_wall":True,"pierce":True,"bounces":0,"hit":[],"is_super":True,"hyper":h_mult>1.0,
+                            "lifesteal_ratio":1.25})
+        return
+    if u["hero"]=="surge":
+        # Surge Super: short leap + AoE slam + upgrade stage (0->1->2->3)
+        target_pos=advance(u["pos"],aim,min(2.6,distance(u["pos"],aim)))
+        target_pos=[max(RADIUS,min(bound-RADIUS,c)) for c,bound in zip(target_pos,(WIDTH,HEIGHT))]
+        if wall_entry(state,target_pos,target_pos,RADIUS,walk=True)>1:
+            u["pos"]=[round(c,3) for c in target_pos]
+        u["surge_stage"]=min(3,u.get("surge_stage",0)+1)
+        for eid,enemy in alive.items():
+            if eid[0]!=side and distance(u["pos"],enemy["pos"])<=2.4*h_mult:
+                hits[eid]=hits.get(eid,0)+round(2000*h_mult)
+        return
+    if u["hero"]=="rey":
+        # Rey Super: shield + lock-on multi-target sniper shots at up to 3 visible enemies
+        u["shield_until"]=max(u.get("shield_until",0),tick+8)
+        vis_enemies=[(distance(u["pos"],e["pos"]),eid,e) for eid,e in alive.items()
+                     if eid[0]!=side and is_detected(state,eid,side) and distance(u["pos"],e["pos"])<=reach*1.2]
+        vis_enemies.sort()
+        for idx,(_,eid,e) in enumerate(vis_enemies[:3]):
+            d=max(.03,distance(u["pos"],e["pos"]))
+            vec=[(e["pos"][i]-u["pos"][i])/d for i in range(2)]
+            bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":vec,"left":reach*1.25,"reach":reach*1.25,
+                            "speed":18.0,"damage":round(2000*h_mult),"side":side,"owner":uid,"hero":"rey",
+                            "over_wall":False,"pierce":False,"bounces":0,"hit":[],"is_super":True,"hyper":h_mult>1.0,
+                            "start_tick":tick+idx})
+        return
     if u["hero"]=="ruby":
-        # Ruby Super: anti-mobility root field (3.4 tiles, 3.6s) + initial impact dmg
+        # Ruby Super: anti-mobility root field (3.4 tiles, 3.6s) + orbiting %max-HP dmg (12%/s)
         impact=advance(u["pos"],aim,min(reach,distance(u["pos"],aim)))
-        add_zone(state, impact, 3.4*h_mult, side, "root", tick+round(18*h_mult), 0, uid)
+        state.setdefault("zones",[]).append({
+            "pos":[round(impact[0],2),round(impact[1],2)],"r":round(3.4*h_mult,2),"side":side,"kind":"root",
+            "until":tick+round(18*h_mult),"dps":0,"max_hp_pct":0.12*h_mult,"owner":uid,
+        })
         for eid,enemy in alive.items():
             if eid[0]!=side and distance(impact,enemy["pos"])<=3.4*h_mult:
-                hits[eid]=hits.get(eid,0)+round(damage*0.85)
+                hits[eid]=hits.get(eid,0)+round(roster_stats(enemy["hero"])[0]*0.12*h_mult)
                 enemy["root_until"]=max(enemy.get("root_until",0),tick+8)
         return
-    if u["hero"] in ("nita","jessie","penny"):
-        # Authentic persistent summons (Bruce bear, Scrappy turret, Old Lobber mortar)
+    if u["hero"] in ("nita","jessie","penny","mrp","eve","sirius","juju","lola"):
+        # Authentic persistent summons
         impact=advance(u["pos"],aim,min(reach*0.95,distance(u["pos"],aim)))
         impact=[max(RADIUS,min(bound-RADIUS,c)) for c,bound in zip(impact,(WIDTH,HEIGHT))]
-        # Each hero keeps at most 1 active summon
         state["summons"]=[sm for sm in state.get("summons",[]) if sm.get("owner")!=uid]
-        if u["hero"]=="nita":
-            sm={"kind":"bear","side":side,"owner":uid,"pos":impact,"hp":round(8000*h_mult),"max_hp":round(8000*h_mult),
-                "speed":2.4,"range":1.5,"dmg":round(800*h_mult),"cd":3,"next_atk":tick+2,"over_wall":False}
-        elif u["hero"]=="jessie":
-            sm={"kind":"turret","side":side,"owner":uid,"pos":impact,"hp":round(6600*h_mult),"max_hp":round(6600*h_mult),
-                "speed":0.0,"range":8.0,"dmg":round(520*h_mult),"cd":2,"next_atk":tick+2,"over_wall":False}
-        else:
-            sm={"kind":"mortar","side":side,"owner":uid,"pos":impact,"hp":round(5600*h_mult),"max_hp":round(5600*h_mult),
-                "speed":0.0,"range":11.0,"dmg":round(2400*h_mult),"cd":12,"next_atk":tick+5,"over_wall":True}
-        state.setdefault("summons",[]).append(sm)
+        h=u["hero"]
+        if h=="nita":
+            sms=[{"kind":"bear","side":side,"owner":uid,"pos":impact,"hp":round(8000*h_mult),"max_hp":round(8000*h_mult),
+                  "speed":2.4,"range":1.5,"dmg":round(800*h_mult),"cd":3,"next_atk":tick+2,"over_wall":False}]
+        elif h=="jessie":
+            sms=[{"kind":"turret","side":side,"owner":uid,"pos":impact,"hp":round(6600*h_mult),"max_hp":round(6600*h_mult),
+                  "speed":0.0,"range":8.0,"dmg":round(520*h_mult),"cd":2,"next_atk":tick+2,"over_wall":False}]
+        elif h=="penny":
+            sms=[{"kind":"mortar","side":side,"owner":uid,"pos":impact,"hp":round(5600*h_mult),"max_hp":round(5600*h_mult),
+                  "speed":0.0,"range":11.0,"dmg":round(2400*h_mult),"cd":12,"next_atk":tick+5,"over_wall":True}]
+        elif h=="mrp":
+            sms=[{"kind":"porter","side":side,"owner":uid,"pos":impact,"hp":round(3000*h_mult),"max_hp":round(3000*h_mult),
+                  "speed":2.3,"range":4.5,"dmg":round(760*h_mult),"cd":5,"next_atk":tick+2,"over_wall":False}]
+        elif h=="eve":
+            sms=[{"kind":"hatchling","side":side,"owner":uid,"pos":[max(RADIUS,min(WIDTH-RADIUS,impact[0]+off)),impact[1]],
+                  "hp":round(2200*h_mult),"max_hp":round(2200*h_mult),
+                  "speed":3.0,"range":1.4,"dmg":round(900*h_mult),"cd":4,"next_atk":tick+2,"over_wall":False} for off in (-0.5,0.5)]
+        elif h=="sirius":
+            sms=[{"kind":"shadow","side":side,"owner":uid,"pos":impact,"hp":round(5000*h_mult),"max_hp":round(5000*h_mult),
+                  "speed":2.5,"range":5.0,"dmg":round(1100*h_mult),"cd":5,"next_atk":tick+2,"over_wall":False}]
+        elif h=="juju":
+            sms=[{"kind":"doll","side":side,"owner":uid,"pos":impact,"hp":round(6400*h_mult),"max_hp":round(6400*h_mult),
+                  "speed":2.3,"range":4.5,"dmg":round(1200*h_mult),"cd":5,"next_atk":tick+2,"over_wall":False}]
+        else:  # lola ego
+            sms=[{"kind":"ego","side":side,"owner":uid,"pos":impact,"hp":round(4800*h_mult),"max_hp":round(4800*h_mult),
+                  "speed":2.2,"range":7.5,"dmg":round(1400*h_mult),"cd":5,"next_atk":tick+2,"over_wall":False}]
+        state.setdefault("summons",[]).extend(sms)
         return
     if u["hero"]=="doug":
         # Doug Super: hot-dog revive mark on self or lowest-HP nearby ally (5.0s)
@@ -975,6 +1047,8 @@ def _spawn_shot(state, uid, u, aim, alive, bullets, tick, hits=None, full_ammo_s
         reach+=0.75
     elif sp=="damage_aura":
         damage=round(damage*1.125)
+    if u["hero"]=="surge" and u.get("surge_stage",0)>=2:
+        reach+=2.0  # Surge Stage 2+ bonus range
     if u["hero"]=="my" and abs(u.get("vel",[0,0])[0])<0.05 and abs(u.get("vel",[0,0])[1])<0.05:
         reach+=2.0  # Mandy Focus bonus range when stationary
     if u.get("boost_until",0)>tick:
@@ -1011,31 +1085,83 @@ def _spawn_shot(state, uid, u, aim, alive, bullets, tick, hits=None, full_ammo_s
         if hit_any:
             add_charge(u, 26)
         return
+    # Mortis authentic shovel dash: dashes forward along aim, damaging all enemies in path
+    if u["hero"]=="mortis" and hits is not None:
+        d=distance(u["pos"],aim)
+        if d>=.03:
+            start_pos=u["pos"][:]
+            dash_end=advance(start_pos,aim,min(reach,2.7))
+            dash_end=[max(RADIUS,min(bound-RADIUS,c)) for c,bound in zip(dash_end,(WIDTH,HEIGHT))]
+            wt_hit=wall_entry(state,start_pos,dash_end,RADIUS,walk=True)
+            if wt_hit<=1.0:
+                dash_end=[start_pos[i]+(dash_end[i]-start_pos[i])*max(0.0,wt_hit-0.05) for i in range(2)]
+            u["pos"]=[round(c,3) for c in dash_end]
+            hit_any=False
+            for eid,enemy in alive.items():
+                if eid[0]!=uid[0] and circle_t(start_pos,dash_end,enemy["pos"],radius=RADIUS+0.55) is not None:
+                    edmg=damage*(1.35 if "belle" in enemy.get("marks",{}) else 1.0)
+                    if enemy.get("shield_until",0)>tick: edmg*=.55
+                    if enemy.get("hyper_until",0)>tick: edmg*=.80
+                    hits[eid]=hits.get(eid,0)+round(edmg)
+                    hit_any=True
+            if hit_any:
+                add_charge(u, 22)
+        return
+    d=distance(u["pos"],aim)
+    if d<.03: return
+    direction=[(aim[i]-u["pos"][i])/d for i in range(2)]
     if "ally_heal" in mechs:
-        # Ruby & Rey can ONLY heal each other (partner synergy); other healers heal any injured ally
+        # Directional ally heal: ally MUST be in front along aim ray (dot>=0.75, perp<=1.2)
         partner_only = {"ruby": "rey", "rey": "ruby"}.get(u["hero"])
-        damaged=[(o["hp"]/roster_stats(o["hero"])[0],oid,o) for oid,o in alive.items()
-                 if oid[0]==uid[0] and oid!=uid and o["hp"]<roster_stats(o["hero"])[0]
-                 and distance(u["pos"],o["pos"])<=reach
-                 and (partner_only is None or o["hero"]==partner_only)]
+        damaged=[]
+        for oid,o in alive.items():
+            if oid[0]!=uid[0] or oid==uid or o["hp"]>=roster_stats(o["hero"])[0]: continue
+            if partner_only is not None and o["hero"]!=partner_only: continue
+            dx,dy=o["pos"][0]-u["pos"][0],o["pos"][1]-u["pos"][1]
+            od=math.hypot(dx,dy)
+            if od<.01 or od>reach: continue
+            proj=dx*direction[0]+dy*direction[1]
+            perp=abs(dx*direction[1]-dy*direction[0])
+            if proj/od>=0.75 and perp<=1.2:
+                damaged.append((o["hp"]/roster_stats(o["hero"])[0],oid,o))
         if damaged:
             _,oid,ally=min(damaged)
             ahp=roster_stats(ally["hero"])[0]
             ally["hp"]=min(ahp,ally["hp"]+round(damage*.45))
-    d=distance(u["pos"],aim)
-    if d<.03: return
-    direction=[(aim[i]-u["pos"][i])/d for i in range(2)]
-    # Colt authentic 6-bullet burst (6 x 720 = 4320 max burst, staggered along firing vector)
+    # Colt authentic 6-bullet burst fired sequentially from muzzle (never behind!)
     if u["hero"]=="colt":
         per_bullet=round(720*(damage/max(1,roster_stats("colt")[3])))
         for bi in range(6):
-            stagger=bi*0.42
-            bx=max(0.0,min(WIDTH,u["pos"][0]-direction[0]*stagger))
-            by=max(0.0,min(HEIGHT,u["pos"][1]-direction[1]*stagger))
-            bullets.append({"pos":[bx,by],"origin":u["pos"][:],"vec":direction,"left":reach+stagger,"reach":reach,"speed":speed,
+            bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":direction,"left":reach,"reach":reach,"speed":speed,
                             "damage":per_bullet,"side":uid[0],"owner":uid,"hero":"colt",
                             "over_wall":False,"pierce":False,"bounces":0,"hit":[],"is_super":False,"hyper":is_hyper,
-                            "bea_super_shot":False,"aoe_r":0.0,"spawn_zone":None,"knockback":0.0,"charge_gain":5})
+                            "bea_super_shot":False,"aoe_r":0.0,"spawn_zone":None,"knockback":0.0,"charge_gain":6,
+                            "start_tick":tick+(bi//2)})
+        return
+    # Stu 2-shot burst where a single hit fully charges Super (100%)
+    if u["hero"]=="stu":
+        per_b=round(damage*0.5)
+        for bi in range(2):
+            bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":direction,"left":reach,"reach":reach,"speed":speed,
+                            "damage":per_b,"side":uid[0],"owner":uid,"hero":"stu",
+                            "over_wall":False,"pierce":False,"bounces":0,"hit":[],"is_super":False,"hyper":is_hyper,
+                            "bea_super_shot":False,"aoe_r":0.0,"spawn_zone":None,"knockback":0.0,"charge_gain":100,
+                            "start_tick":tick+bi})
+        return
+    # Authentic multi-pellet fan shots (Shelly 5, Bull 5, Crow 3, Leon 4)
+    fan_cfg={"shelly":(5,0.42,600,6),"bull":(5,0.48,880,6),"crow":(3,0.30,640,9),"leon":(4,0.22,960,7)}.get(u["hero"])
+    if fan_cfg is not None:
+        n_pel,spread,base_p,cg=fan_cfg
+        scale=damage/max(1,roster_stats(u["hero"])[3])
+        per_p=round(base_p*scale)
+        base_ang=math.atan2(direction[1],direction[0])
+        for pi in range(n_pel):
+            ang=base_ang+(pi-(n_pel-1)/2.0)*(spread/max(1,n_pel-1))
+            vec=[math.cos(ang),math.sin(ang)]
+            bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":vec,"left":reach,"reach":reach,"speed":speed,
+                            "damage":per_p,"side":uid[0],"owner":uid,"hero":u["hero"],
+                            "over_wall":False,"pierce":False,"bounces":0,"hit":[],"is_super":False,"hyper":is_hyper,
+                            "bea_super_shot":False,"aoe_r":0.0,"spawn_zone":None,"knockback":0.0,"charge_gain":cg})
         return
     # Ground-zone & true AOE splash metadata for throwers/zone-creators
     aoe_r=0.0
@@ -1049,6 +1175,8 @@ def _spawn_shot(state, uid, u, aim, alive, bullets, tick, hits=None, full_ammo_s
         aoe_r=1.2; spawn_zone=("damage",1.2,10,600)
     elif h in ("tick","dynamike","grom","sprout","larrylawrie","juju","willow","ziggy"):
         aoe_r=1.5
+    elif h=="surge" and u.get("surge_stage",0)>=3:
+        aoe_r=1.6  # Surge Stage 3 split splash
     flight_dist=min(reach,d) if (aoe_r>0 and "over_wall" in mechs) else reach
     bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":direction,"left":flight_dist,"reach":reach,"speed":speed,
                     "damage":damage,"side":uid[0],"owner":uid,"hero":h,
@@ -1067,7 +1195,7 @@ def combat_tick(state,actions):
                      shield_until=0,slow_until=0,stun_until=0,mute_until=0,speed_until=0,
                      poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
                      root_until=0,last_combat_tick=tick,pending_shot=None,
-                     hyper_until=0,boost_until=0,bea_charged=False,marks={})
+                     hyper_until=0,boost_until=0,bea_charged=False,surge_stage=0,marks={})
             if "start_charged" in hero_mechs(u["hero"]):
                 u["super"]=100
     alive={uid:u for uid,u in state["units"].items() if u["hp"]>0}
@@ -1101,6 +1229,7 @@ def combat_tick(state,actions):
         if hero_sp(u["hero"])=="speed_boost": spd_mult*=1.125
         if u.get("boost_until",0)>tick: spd_mult*=1.15
         if u.get("speed_until",0)>tick: spd_mult*=1.30
+        if u["hero"]=="surge" and u.get("surge_stage",0)>=1: spd_mult*=1.20
         if u.get("hyper_until",0)>tick: spd_mult*=1.24
         speed=roster_stats(u["hero"])[1]*spd_mult
         dest=[max(RADIUS,min(bound-RADIUS,d)) for d,bound in zip(dest,(WIDTH,HEIGHT))]
@@ -1125,6 +1254,11 @@ def combat_tick(state,actions):
             for eid,enemy in alive.items():
                 if eid[0]!=zside and distance(enemy["pos"],zpos)<=zr:
                     enemy["root_until"]=max(enemy.get("root_until",0),tick+3)
+                    if tick%5==0 and z.get("max_hp_pct",0)>0:
+                        edmg=roster_stats(enemy["hero"])[0]*z["max_hp_pct"]
+                        if enemy.get("shield_until",0)>tick: edmg*=.55
+                        if enemy.get("hyper_until",0)>tick: edmg*=.80
+                        hits[eid]=hits.get(eid,0)+round(edmg)
         if tick%5==0 and zdps>0:
             if zk in ("damage","slow_damage","heal_damage"):
                 for eid,enemy in alive.items():
@@ -1170,7 +1304,7 @@ def combat_tick(state,actions):
                 dist_t=distance(sm["pos"],target_pt)
             if dist_t<=sm["range"] and tick>=sm["next_atk"]:
                 sm["next_atk"]=tick+sm["cd"]
-                if sm["kind"]=="bear":
+                if sm["kind"] in ("bear","hatchling"):
                     if target_eid:
                         hits[target_eid]=hits.get(target_eid,0)+sm["dmg"]
                     elif state["mode"]=="heist":
@@ -1250,15 +1384,20 @@ def combat_tick(state,actions):
         if u.get("super",0)>=100 and u.get("pending_shot") is None:
             stype=hero_super(u["hero"])
             max_hp=roster_stats(u["hero"])[0]
-            should_super=False
             super_aim=aim or u["pos"]
-            if u["hero"] in STEALTH_HEROES or u["hero"] in ("sy","sandy","8bit","pam","max","jaeyong","emz"):
-                should_super=True
-            elif stype in ("heal","shield") and (u["hp"]<max_hp*.78 or any(oid[0]==uid[0] and o["hp"]<roster_stats(o["hero"])[0]*.78 for oid,o in alive.items())):
-                should_super=True
-            elif stype not in ("heal","shield") and order.get("fire") and aim is not None:
-                should_super=True
-                super_aim=aim
+            if "super" in order:
+                # Explicit AI/player control over Super timing
+                should_super=bool(order["super"]) and (stype in ("heal","shield") or u["hero"] in STEALTH_HEROES or u["hero"] in ("sy","sandy","8bit","pam","max","jaeyong","emz","rey","surge") or aim is not None)
+            else:
+                # Legacy auto-super fallback for bots that don't pass explicit "super"
+                should_super=False
+                if u["hero"] in STEALTH_HEROES or u["hero"] in ("sy","sandy","8bit","pam","max","jaeyong","emz","rey"):
+                    should_super=True
+                elif stype in ("heal","shield") and (u["hp"]<max_hp*.78 or any(oid[0]==uid[0] and o["hp"]<roster_stats(o["hero"])[0]*.78 for oid,o in alive.items())):
+                    should_super=True
+                elif stype not in ("heal","shield") and order.get("fire") and aim is not None:
+                    should_super=True
+                    super_aim=aim
             if should_super:
                 u["last_combat_tick"]=tick
                 activate_super(state,uid,u,super_aim,alive,hits,bullets,tick)
@@ -1284,10 +1423,21 @@ def combat_tick(state,actions):
             _spawn_shot(state,uid,u,aim,alive,bullets,tick,hits=hits,full_ammo_shot=was_full)
     remaining=[]
     for b in bullets:
+        st_tick=b.get("start_tick",0)
+        if st_tick>tick:
+            # Waiting for staggered burst release from muzzle (never behind caster)
+            owner_u=alive.get(b.get("owner"))
+            if owner_u:
+                b["pos"]=owner_u["pos"][:]
+                b["origin"]=owner_u["pos"][:]
+                remaining.append(b)
+            continue
         length=min(b["left"],b["speed"]*DT)
         a=b["pos"]
         z=[a[i]+b["vec"][i]*length for i in range(2)]
-        first=2. if b.get("over_wall") else wall_entry(state,a,z)
+        first=2. if (b.get("over_wall") or b.get("break_wall")) else wall_entry(state,a,z)
+        if b.get("break_wall") and wall_entry(state,a,z)<=1.0:
+            break_terrain(state,z,1.2)
         already=set(b.get("hit",()))
         target=None
         hit_safe=None
@@ -1311,17 +1461,24 @@ def combat_tick(state,actions):
             if when is not None and when<first:
                 first,target,hit_safe,hit_summon=when,None,None,sm
         if hit_summon is not None:
-            hit_summon["hp"]=max(0,hit_summon["hp"]-round(b["damage"]))
+            sdmg=2000 if (b.get("hero")=="colette" and not b.get("is_super")) else round(b["damage"])
+            hit_summon["hp"]=max(0,hit_summon["hp"]-sdmg)
         elif hit_safe:
-            dealt_safe=damage_safe(state, hit_safe, round(b["damage"]), tick)
+            sdmg=2000 if (b.get("hero")=="colette" and not b.get("is_super")) else round(b["damage"])
+            dealt_safe=damage_safe(state, hit_safe, sdmg, tick)
             owner=alive.get(b.get("owner"))
             if owner and not b.get("is_super") and dealt_safe>0:
                 add_charge(owner, b.get("charge_gain", 18))
         elif target:
-            dmg=b["damage"]
+            t_unit=alive[target]
+            # Colette basic attack deals 37% of target's CURRENT HP (min 1000)
+            if b.get("hero")=="colette" and not b.get("is_super"):
+                dmg=max(1000.0, t_unit["hp"]*0.37)
+            else:
+                dmg=b["damage"]
             bmechs=hero_mechs(b["hero"]) if b.get("hero") in ROSTER else set()
             reach=max(1.0,b.get("reach",6.0))
-            traveled=distance(b.get("origin",a),alive[target]["pos"])
+            traveled=distance(b.get("origin",a),t_unit["pos"])
             if "long_range_scale" in bmechs:
                 # Piper max-range 3400, Draco tip-crit 2800
                 dmg*=max(.50,min(1.47,.50+.97*(traveled/reach)))
@@ -1329,7 +1486,6 @@ def combat_tick(state,actions):
                 elif b.get("hero")=="draco": dmg=min(dmg,2800*(1.2 if b.get("hyper") else 1.0))
             elif "close_range_scale" in bmechs:
                 dmg*=max(.68,min(1.45,1.45-.77*(traveled/reach)))
-            t_unit=alive[target]
             t_marks=t_unit.setdefault("marks",{})
             # Belle vulnerability mark: +35% all incoming damage
             if "belle" in t_marks:
@@ -1385,9 +1541,10 @@ def combat_tick(state,actions):
                     add_charge(owner, b.get("charge_gain", 26))
                     if owner["hero"]=="bea" and not b.get("bea_super_shot"):
                         owner["bea_charged"]=True
-                if "lifesteal" in bmechs:
+                if "lifesteal" in bmechs or b.get("lifesteal_ratio",0)>0:
                     ohp=roster_stats(owner["hero"])[0]
-                    owner["hp"]=min(ohp,owner["hp"]+round(damage*.25))
+                    ratio=b.get("lifesteal_ratio",0.25)
+                    owner["hp"]=min(ohp,owner["hp"]+round(damage*ratio))
                 if hero_sp(owner["hero"])=="heal_passive":
                     ohp=roster_stats(owner["hero"])[0]
                     owner["hp"]=min(ohp,owner["hp"]+560)
