@@ -19,9 +19,9 @@ canvas{display:block;width:100%;aspect-ratio:33/21;background:#182b2a;border-rad
  <label><input type="checkbox" id="show-bg" checked> 原图底图</label>
  <label>导入回放 <input type="file" id="replay" accept=".json,application/json"></label>
 </div>
-<div class="tools" id="replay-bar" hidden>
- <label>🏆 赛事分组 <select id="replay-group"></select></label>
- <label>选择对局 <select id="replay-pick" style="max-width:360px"></select></label>
+<div class="tools" id="replay-bar">
+ <label>🏆 赛事分组 <select id="replay-group"><option>加载赛事列表中…</option></select></label>
+ <label>选择对局 <select id="replay-pick" style="max-width:360px"><option>请先选择分组</option></select></label>
  <button type="button" id="replay-prev">上一局</button>
  <button type="button" id="replay-next">下一局</button>
 </div>
@@ -398,7 +398,15 @@ function draw(time){
    ctx.fillStyle=sc;ctx.fillRect(sx-.45,sy+sr+.06,.90*pct,.12);
  }
  for(const [id,unit] of Object.entries(frame.units)){
-   if(unit.hp<=0)continue;
+   if(unit.hp<=0){
+     if(unit.doug_revive_at&&unit.doug_revive_at>Math.round((frame.t||0)/0.2)){
+       const [rx,ry]=unit.pos;
+       circle(rx,ry,.58,'#ffd16655');
+       ctx.beginPath();ctx.arc(rx,ry,.58,0,Math.PI*2);ctx.strokeStyle='#ffd166';ctx.lineWidth=.12;ctx.stroke();
+       ctx.fillStyle='#fff';ctx.font='bold .34px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('复活中',rx,ry);
+     }
+     continue;
+   }
    const following=next?.units[id];
    const near=following?.hp>0&&Math.hypot(following.pos[0]-unit.pos[0],following.pos[1]-unit.pos[1])<1.5;
    const [x,y]=near?unit.pos.map((v,i)=>v+(following.pos[i]-v)*fraction):unit.pos;
@@ -594,9 +602,10 @@ get('replay').addEventListener('change',async (event)=>{
 async function watch(){
  if(!live)return;
  try{
-   const res=await fetch('/watch');if(!res.ok)throw new Error('暂时无法读取比赛。');
+   const res=await fetch('/watch');
+   if(!res.ok){live=false;sample=true;load(JSON.parse(get('demo').textContent),true);return;}
    const value=await res.json();if(live)load(value,false);
- }catch(err){if(live)get('status').textContent=err.message;}
+ }catch(err){live=false;sample=true;load(JSON.parse(get('demo').textContent),true);return;}
  if(live&&game?.phase!=='finished')setTimeout(watch,1000);
 }
 if(replayParam){
@@ -607,10 +616,10 @@ if(replayParam){
  }).catch(err=>{get('status').textContent=err.message;});
 }else if(live)watch();else{sample=true;load(JSON.parse(get('demo').textContent),true);}
 // Auto-load replays_index.json for 1-click tournament replay switcher
-fetch('replays_index.json').then(r=>r.ok?r.json():null).then(groups=>{
- if(!Array.isArray(groups)||!groups.length)return;
+fetch('replays_index.json?t='+Date.now()).then(r=>r.ok?r.json():null).then(groups=>{
  const bar=get('replay-bar'), grpSel=get('replay-group'), pickSel=get('replay-pick');
- bar.hidden=false;
+ if(!Array.isArray(groups)||!groups.length){bar.hidden=true;return;}
+ grpSel.replaceChildren();
  groups.forEach((g,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=g.group+' ('+g.items.length+'局)';grpSel.append(o);});
  async function loadReplayPath(path){
    try{

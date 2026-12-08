@@ -337,6 +337,7 @@ def init_unit(uid, name, mode, state=None):
          "hyper": 0, "hyper_until": 0, "gadget_cd": 0, "boost_until": 0, "bea_charged": False,
          "surge_stage": 0, "freeze": 0, "last_freeze_tick": 0, "chester_stage": 1,
          "realm_until": 0, "cocoon_hp": 0, "cocoon_until": 0, "portal_cd": 0, "colette_return": None,
+         "doug_revive_at": 0,
          "marks": {},
          "shield_until": 0, "slow_until": 0, "stun_until": 0, "mute_until": 0, "speed_until": 0,
          "poison_ticks": 0, "poison_dmg": 0,
@@ -655,7 +656,7 @@ def reset_positions(state):
                  poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
                  root_until=0,last_combat_tick=state["tick"],pending_shot=None,
                  hyper_until=0,boost_until=0,bea_charged=False,surge_stage=0,
-                 freeze=0,last_freeze_tick=0,chester_stage=1,realm_until=0,cocoon_hp=0,cocoon_until=0,portal_cd=0,colette_return=None,marks={})
+                 freeze=0,last_freeze_tick=0,chester_stage=1,realm_until=0,cocoon_hp=0,cocoon_until=0,portal_cd=0,colette_return=None,doug_revive_at=0,marks={})
         if "start_charged" in hero_mechs(u["hero"]):
             u["super"]=100
 
@@ -1386,10 +1387,17 @@ def combat_tick(state,actions):
                      poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
                      root_until=0,last_combat_tick=tick,pending_shot=None,
                      hyper_until=0,boost_until=0,bea_charged=False,surge_stage=0,
-                     freeze=0,last_freeze_tick=0,chester_stage=1,realm_until=0,cocoon_hp=0,cocoon_until=0,portal_cd=0,colette_return=None,marks={})
+                     freeze=0,last_freeze_tick=0,chester_stage=1,realm_until=0,cocoon_hp=0,cocoon_until=0,portal_cd=0,colette_return=None,doug_revive_at=0,marks={})
             if "start_charged" in hero_mechs(u["hero"]):
                 u["super"]=100
-    alive={uid:u for uid,u in state["units"].items() if u["hp"]>0}
+    # Complete Doug 2.0s delayed full-HP revives & exclude reviving units from active combat
+    for uid,u in state["units"].items():
+        if u.get("doug_revive_at",0)>0 and tick>=u["doug_revive_at"]:
+            u["doug_revive_at"]=0
+            u["hp"]=roster_stats(u["hero"])[0]
+            u["shield_until"]=max(u.get("shield_until",0),tick+5)
+            u["last_combat_tick"]=tick
+    alive={uid:u for uid,u in state["units"].items() if u["hp"]>0 and u.get("doug_revive_at",0)==0}
     for uid,u in alive.items():
         mechs=hero_mechs(u["hero"])
         if "auto_charge" in mechs:
@@ -1971,13 +1979,16 @@ def combat_tick(state,actions):
             add_charge(u, min(25,damage/roster_stats(u["hero"])[0]*45))
         u["hp"]=max(0,u["hp"]-damage)
         if u["hp"]==0:
-            # Doug hot-dog revive mark: prevent death, revive in place at 50% HP, keep gems/bounty!
+            # Doug hot-dog revive mark: 2.0s (10 ticks) delayed revive in place at 100% FULL HP!
+            # Keeps gems/bounty & awards no kill, but drops Brawl Ball if carrying.
             dm=u.get("marks",{}).pop("doug",None)
             if dm and tick<dm.get("until",0):
-                u["hp"]=round(roster_stats(u["hero"])[0]*0.50)
-                u["shield_until"]=max(u.get("shield_until",0),tick+5)
+                u["doug_revive_at"]=tick+10
+                u["vel"]=[0.0,0.0]
                 u["pending_shot"]=None
                 u["root_until"]=0
+                if state["mode"]=="brawlBall" and state["ball_state"].get("carrier")==uid:
+                    state["ball_state"]["carrier"]=None
                 continue
             u["marks"]={}
             u["pending_shot"]=None
