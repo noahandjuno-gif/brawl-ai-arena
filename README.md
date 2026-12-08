@@ -37,7 +37,10 @@ python3 arena2d.py train --seconds 60 --seed 1201 --out 2D训练-A
 # 按目标局数满核狂训（例如直接刷 100,000 局）
 python3 arena2d.py train --games 100000 --seed 1201 --mode all --out 2D训练-十万局
 
-# 双方策略自动打多场换边联赛
+# 双方策略打正式决赛：同地图 BO3 + 总体 BO7（自动覆盖六大核心模式，先赢 4 盘夺冠）
+python3 arena2d.py bo7 --a 2D训练-A/policy.json --b 2D训练-B/policy.json --seed 951782 --out 2D决赛-BO7
+
+# 或按传统双边循环赛打多场
 python3 arena2d.py series --a 2D训练-A/policy.json --b 2D训练-B/policy.json --seed 951782 --pairs 4 --out 2D正式赛
 ```
 

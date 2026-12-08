@@ -211,6 +211,118 @@ def series(args):
     show(report)
 
 
+def pick_bo7_maps(seed, sets, mode, explicit_maps=None):
+    if explicit_maps:
+        chosen=[m.strip() for m in explicit_maps.split(",") if m.strip()]
+        for m in chosen:
+            if m not in e.MAPS:
+                raise ValueError(f"未知地图：{m}")
+        if len(chosen)<sets:
+            raise ValueError(f"--maps 至少需要提供 {sets} 张地图。")
+        return chosen[:sets]
+    sample_val=next(iter(e.MAPS.values()))
+    if not isinstance(sample_val,dict):
+        keys=list(e.MAPS)
+        offset=seed%len(keys)
+        return [keys[(offset+i)%len(keys)] for i in range(sets)]
+    if mode and mode!="all":
+        pool=map_pool(mode)
+        rng=random.Random(e.seed_for(seed,"bo7-pool",0))
+        rng.shuffle(pool)
+        return [pool[i%len(pool)] for i in range(sets)]
+    core_order=["gemGrab","brawlBall","hotZone","heist","knockout","bounty"]
+    chosen=[]
+    used=set()
+    for i in range(sets):
+        target_mode=core_order[i%len(core_order)]
+        ranked=[k for k,v in e.MAPS.items() if v.get("mode")==target_mode and v.get("ranked") and k not in used]
+        pool=ranked or [k for k,v in e.MAPS.items() if v.get("mode")==target_mode and k not in used] or list(e.MAPS)
+        pick=pool[e.seed_for(seed,"bo7-map",i)%len(pool)]
+        chosen.append(pick)
+        used.add(pick)
+    return chosen
+
+
+def bo7(args):
+    players={"X":p.load(args.a),"Y":p.load(args.b)}
+    directory=Path(args.out)
+    directory.mkdir(parents=True,exist_ok=False)
+    sets_total=args.sets
+    games_per_set=args.set_games
+    need_sets=sets_total//2+1
+    need_games=games_per_set//2+1
+    maps=pick_bo7_maps(args.seed,sets_total,getattr(args,"mode","all"),getattr(args,"maps",None))
+    set_wins={"X":0,"Y":0}
+    game_wins={"X":0,"Y":0}
+    total_kills={"X":0,"Y":0}
+    set_records=[]
+    for s_idx,map_id in enumerate(maps):
+        if max(set_wins.values())>=need_sets:
+            break
+        sw={"X":0,"Y":0}
+        games=[]
+        g_idx=0
+        while max(sw.values())<need_games and g_idx<games_per_set:
+            g_idx+=1
+            # Game 1: X=A, Game 2: Y=A, Game 3+: alternate by set index
+            if g_idx==1:
+                order=("X","Y")
+            elif g_idx==2:
+                order=("Y","X")
+            else:
+                order=("X","Y") if s_idx%2==0 else ("Y","X")
+            outcome=state=None
+            winner_team=None
+            for retry in range(4):
+                game_seed=e.seed_for(args.seed,f"bo7-s{s_idx}-g{g_idx}",retry)
+                state=p.run_match(map_id,game_seed,{"A":players[order[0]],"B":players[order[1]]},first="A")
+                outcome=e.finish_summary(state)
+                if outcome["winner"] is not None:
+                    winner_team=order[0] if outcome["winner"]=="A" else order[1]
+                    break
+            if winner_team is None:
+                # Final deterministic tiebreak on kills -> score -> A
+                ka,kb=outcome["kills"]["A"],outcome["kills"]["B"]
+                sa,sb=outcome["score"]["A"],outcome["score"]["B"]
+                winner_team=order[0] if (sa,ka)>=(sb,kb) else order[1]
+            sw[winner_team]+=1
+            game_wins[winner_team]+=1
+            total_kills[order[0]]+=outcome["kills"]["A"]
+            total_kills[order[1]]+=outcome["kills"]["B"]
+            replay_name=f"set-{s_idx+1:02}-game-{g_idx:02}-{map_id}.json"
+            write_json(directory/replay_name,state)
+            games.append({
+                "game":g_idx,"teams":{"A":order[0],"B":order[1]},
+                "winner":winner_team,"reason":outcome["reason"],
+                "score":{order[0]:outcome["score"]["A"],order[1]:outcome["score"]["B"]},
+                "kills":{order[0]:outcome["kills"]["A"],order[1]:outcome["kills"]["B"]},
+                "replay":replay_name,
+            })
+        set_winner="X" if sw["X"]>sw["Y"] else "Y"
+        set_wins[set_winner]+=1
+        map_info=e.MAPS[map_id]
+        set_records.append({
+            "set":s_idx+1,"map":map_id,
+            "map_name":map_info["name"] if isinstance(map_info,dict) else map_info[0],
+            "mode":map_info.get("modeCn",map_info.get("mode")) if isinstance(map_info,dict) else "grid",
+            "winner":set_winner,"set_score":sw,"games":games,
+        })
+    match_winner="X" if set_wins["X"]>set_wins["Y"] else "Y"
+    report={
+        "format":f"BO{sets_total} (per-map BO{games_per_set})",
+        "seed":args.seed,
+        "teams":{"X":str(args.a),"Y":str(args.b)},
+        "winner":match_winner,
+        "series_score":set_wins,
+        "game_wins":game_wins,
+        "total_kills":total_kills,
+        "league_points":{"X":3 if match_winner=="X" else 0,"Y":3 if match_winner=="Y" else 0},
+        "sets":set_records,
+    }
+    write_json(directory/"bo7-result.json",report)
+    show(report)
+
+
 _WORKER_E = None
 _WORKER_P = None
 
@@ -539,6 +651,16 @@ def arguments():
     league.add_argument("--seed",type=int,required=True)
     league.add_argument("--out",required=True)
     training_mode(league)
+
+    finals=command("bo7",bo7)
+    players(finals)
+    finals.add_argument("--seed",type=int,required=True)
+    finals.add_argument("--out",required=True)
+    finals.add_argument("--sets",type=positive,default=7,help="总盘数（默认 BO7，先赢 4 盘夺冠）")
+    finals.add_argument("--set-games",type=positive,default=3,help="每盘同图局数（默认 BO3，先赢 2 局拿 1 盘）")
+    finals.add_argument("--maps",help="可选：手动指定逗号分隔的地图 ID 列表")
+    if hasattr(e,"DEFAULT_TOURNAMENT_MODE"):
+        finals.add_argument("--mode",choices=["all",*sorted({m["mode"] for m in e.MAPS.values()})],default="all")
 
     server=command("serve",serve)
     server.add_argument("--db",required=True)
