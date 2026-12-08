@@ -61,7 +61,7 @@ canvas{display:block;width:100%;aspect-ratio:24/14;background:#182b2a;border-rad
 const get=id=>document.getElementById(id);
 const {heroes, maps, balance}=JSON.parse(get('profiles').textContent),ctx=get('board').getContext('2d'), slider=get('seek');
 const teams={A:'#6cc5ef',B:'#ed9181'};
-let game=null, frames=[], time=0, playing=false, live=location.protocol!=='file:', sample=false, before=null, latest=null;
+let game=null, frames=[], time=0, playing=false, live=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&location.protocol!=='file:', sample=false, before=null, latest=null;
 let bgImg=null, bgPath=null;
 function displayName(id){return heroes[id]?.name||id;}
 function setMapBg(path){

@@ -41,7 +41,7 @@ const names={"edgar":"艾德加","colt":"柯尔特","thunderfrogs":"雷电蛙","
 const eventNames={move:'移动到',blocked:'移动受阻',hit:'命中',miss:'落空',shield:'防护',pierce:'穿射',heal:'治疗',ward:'援护',arc:'越墙轰击',burst:'爆发',ko:'阵亡'};
 const get=(id)=>document.getElementById(id);
 const status=get('status'), slider=get('round');
-let game, follow=true, live=location.protocol!=='file:', sample=false;
+let game, follow=true, live=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&location.protocol!=='file:', sample=false;
 function render(){
   const {map_name: name,grid}=game;
   const index=Number(slider.value);
