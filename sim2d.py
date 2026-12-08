@@ -23,6 +23,8 @@ KNOCKOUT_ROUND_LIMIT, KNOCKOUT_GAS_START, KNOCKOUT_WIN_ROUNDS = 300, 120, 2
 BALL_GOAL, BALL_LIMIT, BALL_OVERTIME = 2, 750, 600
 DEFAULT_TOURNAMENT_MODE = "gemGrab"
 RADIUS = .45
+RUSH_SPEED = 10.0
+CONTACT_GAP = .005
 STEALTH_HEROES = {"leon", "sy", "alli"}
 WALL_BREAKERS = {"colt", "brock", "shelly", "piper", "dynamike", "grom", "frank", "bull", "elprimo", "gene", "pearl"}
 
@@ -353,26 +355,44 @@ def init_unit(uid, name, mode, state=None):
 
 
 def apply_loadout(state, side, loadout_map):
-    """Allow a team's coach to customize each unit's 2 Gears after draft before battle starts."""
+    """Apply the supported gear selection and return machine-readable feedback."""
+    if state["phase"] != "battle" or state["tick"] != 0:
+        raise ValueError("强化装备只能在选人完成后、第一拍开始前设置。")
+    if side not in SIDES:
+        raise ValueError("需要有效阵营。")
+    warnings = state.setdefault("loadout_warnings", {}).setdefault(side, [])
     if not isinstance(loadout_map, dict):
-        return
+        warnings.append({"code": "invalid_loadout"})
+        return warnings
     for uid, cfg in loadout_map.items():
-        if uid not in state["units"] or uid[0] != side or not isinstance(cfg, dict):
+        if uid not in unit_ids(side) or uid not in state["units"]:
+            warnings.append({"code": "invalid_unit"})
+            continue
+        if not isinstance(cfg, dict):
+            warnings.append({"unit": uid, "code": "invalid_unit_loadout"})
+            continue
+        if set(cfg) - {"gears"}:
+            warnings.append({"unit": uid, "code": "unsupported_field"})
+        if "gears" not in cfg:
             continue
         u = state["units"][uid]
         avail = set(ROSTER[u["hero"]].get("available_gears", ["damage", "shield", "speed", "health", "vision", "gadget_cd"]))
-        raw_gears = cfg.get("gears")
-        if isinstance(raw_gears, list):
-            chosen = []
-            for g in raw_gears:
-                if isinstance(g, str) and g in avail and g not in chosen:
-                    chosen.append(g)
-                if len(chosen) == 2:
-                    break
-            if chosen:
-                u["gears"] = chosen
-                u["gear_shield"] = 900 if "shield" in chosen else 0
-                state.setdefault("loadouts", {})[uid] = {"gears": chosen}
+        raw_gears = cfg["gears"]
+        if not isinstance(raw_gears, list):
+            warnings.append({"unit": uid, "code": "invalid_gear_list"})
+            continue
+        chosen = []
+        for gear in raw_gears:
+            if isinstance(gear, str) and gear in avail and gear not in chosen and len(chosen) < 2:
+                chosen.append(gear)
+            else:
+                warnings.append({"unit": uid, "code": "invalid_or_excess_gear"})
+        if chosen:
+            u["gears"] = chosen
+            u["gear_shield"] = 900 if "shield" in chosen else 0
+            state.setdefault("loadouts", {})[uid] = {"gears": chosen.copy()}
+    state["initial"] = frame(state)
+    return warnings
 
 
 def reload_ticks(hero, gears=()):
@@ -439,6 +459,87 @@ def can_move(state,start,end,hero=None):
     ignore_water=bool(hero and "water_walk" in hero_mechs(hero))
     return (RADIUS <= end[0] <= WIDTH-RADIUS and RADIUS <= end[1] <= HEIGHT-RADIUS
             and wall_entry(state,start,end,RADIUS,walk=True,ignore_water=ignore_water)>1)
+
+
+def sweep_displacement(state, start, direction, length, *, ignore_water=False):
+    """Travel along a segment until the first obstructed hitbox."""
+    if length <= 0:
+        return start[:], 0.0, ()
+    end = [start[i] + direction[i] * length for i in range(2)]
+    geometry = state["geometry"]
+    blocks = list(geometry["walls"])
+    if not ignore_water:
+        blocks.extend(geometry.get("water", ()))
+    blocks.extend(([-1, -1, 1, HEIGHT + 2], [WIDTH, -1, 1, HEIGHT + 2],
+                   [-1, -1, WIDTH + 2, 1], [-1, HEIGHT, WIDTH + 2, 1]))
+    fraction = 1.0
+    normal_axes = set()
+    for box in blocks:
+        contact = box_t(start, end, box, RADIUS)
+        if contact is None or contact > fraction + 1e-8:
+            continue
+        axes = set()
+        for i in range(2):
+            if abs(direction[i]) < 1e-9:
+                continue
+            face = box[i] - RADIUS if direction[i] > 0 else box[i] + box[i + 2] + RADIUS
+            if abs(start[i] + direction[i] * length * contact - face) < 1e-6:
+                axes.add(i)
+        if not axes and contact == 0:
+            # A center on an expanded boundary may move away or along the face.
+            if any(abs(start[i] - face) < 1e-8 and direction[i] * sign >= 0
+                   for i in range(2)
+                   for face, sign in ((box[i] - RADIUS, -1), (box[i] + box[i + 2] + RADIUS, 1))):
+                continue
+            axes = set(range(2))
+        if contact < fraction - 1e-8:
+            normal_axes.clear()
+        fraction = min(fraction, contact)
+        normal_axes.update(axes)
+    traveled = max(0.0, fraction * length - (CONTACT_GAP if normal_axes else 0.0))
+    return [round(start[i] + direction[i] * traveled, 3) for i in range(2)], traveled, tuple(sorted(normal_axes))
+
+
+def knockback(state, unit, direction, length):
+    norm = math.hypot(*direction)
+    if norm < 1e-9:
+        return
+    direction = [component / norm for component in direction]
+    ignore_water = "water_walk" in hero_mechs(unit["hero"])
+    unit["pos"], traveled, _ = sweep_displacement(state, unit["pos"], direction, length, ignore_water=ignore_water)
+    if traveled > 0:
+        unit.pop("rush", None)
+
+
+def place_wall(state, rect):
+    """Add a custom obstacle without overwriting an occupied or reserved tile."""
+    if not isinstance(rect, (list, tuple)) or len(rect) != 4 or not all(
+        type(value) in (int, float) and math.isfinite(value) for value in rect
+    ):
+        return False
+    x, y, width, height = rect
+    if width <= 0 or height <= 0 or x < 0 or y < 0 or x + width > WIDTH or y + height > HEIGHT:
+        return False
+    geometry = state["geometry"]
+    obstacles = geometry["walls"] + geometry.get("water", [])
+    if any(x < a + w and x + width > a and y < b + h and y + height > b for a, b, w, h in obstacles):
+        return False
+    reserved = list(geometry.get("sites", ()))
+    if geometry.get("mine") is not None:
+        reserved.append(geometry["mine"])
+    reserved.extend(spawn(uid, state) for side in SIDES for uid in unit_ids(side))
+    reserved.extend(u["pos"] for u in state["units"].values() if u["hp"] > 0 or u.get("doug_revive_at"))
+    reserved.extend(sm["pos"] for sm in state.get("summons", ()) if sm["hp"] > 0)
+    reserved.extend(endpoint for portal in state.get("portals", ()) for endpoint in (portal["a"], portal["b"]))
+    reserved.extend(safe["pos"] for safe in state.get("heist_state", {}).get("safes", {}).values())
+    if state.get("ball_state"):
+        reserved.append(state["ball_state"]["pos"])
+    if state.get("bounty_state", {}).get("blue_star"):
+        reserved.append(state["bounty_state"]["blue_star"]["pos"])
+    if any(box_t(point, point, rect, RADIUS) is not None for point in reserved):
+        return False
+    geometry["walls"] = [*geometry["walls"], list(rect)]
+    return True
 
 
 
@@ -676,6 +777,7 @@ def reset_positions(state):
     state["summons"]=[]
     state["portals"]=[]
     for uid,u in state["units"].items():
+        u.pop("rush", None)
         u.update(pos=spawn(uid,state),vel=[0.0,0.0],hp=roster_stats(u["hero"])[0],ammo=max_ammo(u["hero"]),reload_tick=0,next_fire=0,
                  revive=None,shield_until=0,slow_until=0,stun_until=0,mute_until=0,speed_until=0,
                  poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
@@ -813,12 +915,8 @@ def activate_gadget(state, uid, u, aim, alive, hits, tick):
     elif gtype == "cc":
         for eid, enemy in alive.items():
             if eid[0] != side and distance(u["pos"], enemy["pos"]) <= 3.6:
-                d = max(0.05, distance(u["pos"], enemy["pos"]))
-                push_to = [enemy["pos"][0] + (enemy["pos"][0]-u["pos"][0])/d * 1.6,
-                           enemy["pos"][1] + (enemy["pos"][1]-u["pos"][1])/d * 1.6]
-                push_to = [max(RADIUS, min(bound-RADIUS, c)) for c, bound in zip(push_to, (WIDTH, HEIGHT))]
-                if can_move(state, enemy["pos"], push_to, enemy["hero"]):
-                    enemy["pos"] = [round(c, 3) for c in push_to]
+                direction = [enemy["pos"][i] - u["pos"][i] for i in range(2)]
+                knockback(state, enemy, direction, 1.6)
                 enemy["slow_until"] = max(enemy.get("slow_until", 0), tick + 10)
     elif gtype == "reload_boost":
         u["ammo"] = min(max_ammo(u["hero"]), u["ammo"] + 2)
@@ -843,6 +941,85 @@ def add_zone(state, pos, radius, side, kind, until, dps=0, owner=None):
         "dps": round(dps),
         "owner": owner,
     })
+
+
+def start_rush(unit, aim, length, damage, scale, *, rolling=False):
+    d = distance(unit["pos"], aim)
+    if d < .03 or length <= 0:
+        return False
+    unit["rush"] = {
+        "direction": [(aim[i] - unit["pos"][i]) / d for i in range(2)],
+        "remaining": length,
+        "bounces": int(rolling),
+        "contacted_targets": [],
+        "rolling": rolling,
+        "damage": damage,
+        "scale": scale,
+    }
+    return True
+
+
+def resolve_rush_landing(state, uid, unit, alive, hits, damage, scale, tick, *, grounded=True):
+    if unit["hero"] in WALL_BREAKERS:
+        break_terrain(state, unit["pos"], 2.0 * scale)
+    for eid, enemy in alive.items():
+        if eid[0] == uid[0] or in_realm(enemy, tick) != in_realm(unit, tick):
+            continue
+        if grounded and wall_entry(state, unit["pos"], enemy["pos"]) <= 1:
+            continue
+        if distance(unit["pos"], enemy["pos"]) <= 1.9 * scale:
+            hits[eid] = hits.get(eid, 0) + round(damage * 1.15)
+            if unit["hero"] == "kaze":
+                enemy.setdefault("marks", {})["kaze"] = {"by": uid, "explode_at": tick + 10,
+                                                        "dmg": round(2200 * scale)}
+            elif unit["hero"] == "buzz":
+                enemy["stun_until"] = max(enemy.get("stun_until", 0), tick + round(7 * scale))
+                enemy["pending_shot"] = None
+
+
+def tick_rush(state, uid, unit, alive, hits, tick):
+    rush = unit["rush"]
+    origin = unit["pos"][:]
+    direction = rush["direction"]
+    remaining = rush["remaining"]
+    bounces = rush["bounces"]
+    contacted = set(rush["contacted_targets"])
+    ignore_water = rush["rolling"] or "water_walk" in hero_mechs(unit["hero"])
+    budget = min(remaining, RUSH_SPEED * DT)
+    while budget > 1e-6:
+        start = unit["pos"]
+        end, traveled, axes = sweep_displacement(state, start, direction, budget, ignore_water=ignore_water)
+        unit["pos"] = end
+        if rush["rolling"] and traveled > 0:
+            for eid, enemy in alive.items():
+                if eid[0] == uid[0] or eid in contacted or in_realm(enemy, tick) != in_realm(unit, tick):
+                    continue
+                contact = circle_t(start, end, enemy["pos"], radius=RADIUS + .6)
+                if contact is None:
+                    continue
+                contact_pos = [start[i] + (end[i] - start[i]) * contact for i in range(2)]
+                if wall_entry(state, contact_pos, enemy["pos"]) <= 1:
+                    continue
+                contacted.add(eid)
+                hits[eid] = hits.get(eid, 0) + round(800 * rush["scale"])
+                knockback(state, enemy, direction, 1.5)
+        remaining -= traveled
+        budget -= traveled
+        if not axes:
+            break
+        if not bounces:
+            remaining = 0
+            break
+        bounces -= 1
+        direction = [(-direction[i] if i in axes else direction[i]) for i in range(2)]
+    unit["vel"] = [round((unit["pos"][i] - origin[i]) / DT, 3) for i in range(2)]
+    if remaining <= 1e-6:
+        unit.pop("rush", None)
+        if not rush["rolling"]:
+            resolve_rush_landing(state, uid, unit, alive, hits, rush["damage"], rush["scale"], tick)
+    else:
+        unit["rush"] = dict(rush, direction=direction, remaining=remaining, bounces=bounces,
+                            contacted_targets=sorted(contacted))
 
 
 def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
@@ -913,47 +1090,8 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
                             "super_cc":u["hero"]})
         return
     if u["hero"]=="darryl":
-        # Darryl Super: shielded barrel roll (6.5 tiles, bounces off wall once, knocks back & damages path)
-        d=distance(u["pos"],aim)
-        if d>=.03:
-            u["shield_until"]=max(u.get("shield_until",0),tick+7)
-            cur=u["pos"][:]
-            vec=[(aim[i]-cur[i])/d for i in range(2)]
-            rem=6.5
-            bounced=False
-            hit_eids=set()
-            while rem>0.1:
-                nxt=[max(RADIUS,min(b-RADIUS,cur[i]+vec[i]*rem)) for i,b in enumerate((WIDTH,HEIGHT))]
-                wt_hit=wall_entry(state,cur,nxt,RADIUS,walk=True,ignore_water=True)
-                if wt_hit<=1.0:
-                    seg_end=[cur[i]+(nxt[i]-cur[i])*max(0.0,wt_hit-0.05) for i in range(2)]
-                    traveled=distance(cur,seg_end)
-                    for eid,enemy in alive.items():
-                        if eid[0]!=side and eid not in hit_eids and circle_t(cur,seg_end,enemy["pos"],radius=RADIUS+0.6) is not None:
-                            hit_eids.add(eid)
-                            hits[eid]=hits.get(eid,0)+round(800*h_mult)
-                            push_to=[max(RADIUS,min(b-RADIUS,enemy["pos"][i]+vec[i]*1.5)) for i,b in enumerate((WIDTH,HEIGHT))]
-                            if can_move(state,enemy["pos"],push_to,enemy["hero"]):
-                                enemy["pos"]=[round(c,3) for c in push_to]
-                    cur=seg_end
-                    if bounced:
-                        break
-                    # Reflect along wall normal and continue remaining roll distance
-                    bounced=True
-                    rem=max(0.0,rem-traveled)
-                    flip_x=wall_entry(state,cur,[cur[0]+vec[0]*0.35,cur[1]],RADIUS,walk=True,ignore_water=True)<=1.0
-                    vec=[-vec[0],vec[1]] if flip_x else [vec[0],-vec[1]]
-                else:
-                    for eid,enemy in alive.items():
-                        if eid[0]!=side and eid not in hit_eids and circle_t(cur,nxt,enemy["pos"],radius=RADIUS+0.6) is not None:
-                            hit_eids.add(eid)
-                            hits[eid]=hits.get(eid,0)+round(800*h_mult)
-                            push_to=[max(RADIUS,min(b-RADIUS,enemy["pos"][i]+vec[i]*1.5)) for i,b in enumerate((WIDTH,HEIGHT))]
-                            if can_move(state,enemy["pos"],push_to,enemy["hero"]):
-                                enemy["pos"]=[round(c,3) for c in push_to]
-                    cur=nxt
-                    break
-            u["pos"]=[round(c,3) for c in cur]
+        if start_rush(u, aim, 6.5, damage, h_mult, rolling=True):
+            u["shield_until"] = max(u.get("shield_until", 0), tick + 7)
         return
     if u["hero"]=="stu":
         # Stu Super: short dash + flame trail damage zone along path
@@ -1172,26 +1310,16 @@ def activate_super(state,uid,u,aim,alive,hits,bullets,tick):
             if oid[0]==side and distance(u["pos"],ally["pos"])<=3.2*h_mult:
                 ally["shield_until"]=max(ally.get("shield_until",0),tick+round(18*h_mult))
         return
-    if stype in ("leap","dash"):
+    if stype=="dash":
+        if not start_rush(u, aim, min(4.6*h_mult, distance(u["pos"], aim)), damage, h_mult):
+            resolve_rush_landing(state, uid, u, alive, hits, damage, h_mult, tick)
+        return
+    if stype=="leap":
         target_pos=advance(u["pos"],aim,min(4.6*h_mult,distance(u["pos"],aim)))
         target_pos=[max(RADIUS,min(bound-RADIUS,c)) for c,bound in zip(target_pos,(WIDTH,HEIGHT))]
-        if stype=="leap":
-            if wall_entry(state,target_pos,target_pos,RADIUS,walk=True,ignore_water="water_walk" in hero_mechs(u["hero"]))>1:
-                u["pos"]=[round(c,3) for c in target_pos]
-        elif can_move(state,u["pos"],target_pos,u["hero"]):
+        if wall_entry(state,target_pos,target_pos,RADIUS,walk=True,ignore_water="water_walk" in hero_mechs(u["hero"]))>1:
             u["pos"]=[round(c,3) for c in target_pos]
-        if u["hero"] in WALL_BREAKERS:
-            break_terrain(state,u["pos"],2.0*h_mult)
-        for eid,enemy in alive.items():
-            if eid[0]!=side and distance(u["pos"],enemy["pos"])<=1.9*h_mult:
-                hits[eid]=hits.get(eid,0)+round(damage*1.15)
-                if u["hero"]=="kaze":
-                    # Kaze Super: delayed explosion mark (2.0s)
-                    enemy.setdefault("marks",{})["kaze"]={"by":uid,"explode_at":tick+10,"dmg":round(2200*h_mult)}
-                elif u["hero"]=="buzz":
-                    # Buzz Super: 1.4s stun on arrival
-                    enemy["stun_until"]=max(enemy.get("stun_until",0),tick+round(7*h_mult))
-                    enemy["pending_shot"]=None
+        resolve_rush_landing(state, uid, u, alive, hits, damage, h_mult, tick, grounded=False)
         return
     if stype=="pierce_beam":
         d=distance(u["pos"],aim)
@@ -1441,6 +1569,8 @@ def combat_tick(state,actions):
             u["shield_until"]=max(u.get("shield_until",0),tick+5)
             u["last_combat_tick"]=tick
     alive={uid:u for uid,u in state["units"].items() if u["hp"]>0 and u.get("doug_revive_at",0)==0}
+    hits = {}
+    rushing = set()
     for uid,u in alive.items():
         mechs=hero_mechs(u["hero"])
         if "auto_charge" in mechs:
@@ -1454,22 +1584,13 @@ def combat_tick(state,actions):
         if hero_sp(u["hero"])=="stealth_heal" and u.get("stealth_until",0)>tick and tick%5==0:
             mhp=roster_stats(u["hero"])[0]
             u["hp"]=min(mhp,u["hp"]+1000)
-        # Natural out-of-combat health regeneration: strictly 3.0s (15 ticks) after last combat, then +13% max HP/s (+50% with Health Gear!)
-        delta_combat=tick-u.get("last_combat_tick",0)
-        if u.get("cocoon_hp",0)<=0 and delta_combat>=REGEN_DELAY_TICKS and (delta_combat-REGEN_DELAY_TICKS)%5==0:
-            mhp=roster_stats(u["hero"])[0]
-            if u["hp"]<mhp:
-                regen_pct=0.195 if "health" in u.get("gears",()) else 0.13
-                u["hp"]=min(mhp,u["hp"]+round(mhp*regen_pct))
-            elif "shield" in u.get("gears",()) and u.get("gear_shield",0)<900:
-                # Shield Gear regenerates 90 shield/s at full HP out of combat
-                u["gear_shield"]=min(900,u.get("gear_shield",0)+90)
         # Expire Charlie cocoon if timer elapsed
         if u.get("cocoon_hp",0)>0 and tick>=u.get("cocoon_until",0):
             u["cocoon_hp"]=0
             u["cocoon_until"]=0
         # Inside Charlie cocoon: block natural HP regen and ammo reload!
         if u.get("cocoon_hp",0)>0:
+            u.pop("rush", None)
             u["last_combat_tick"]=tick
             u["reload_tick"]=max(u.get("reload_tick",0),tick+1)
             u["vel"]=[0.0,0.0]
@@ -1479,11 +1600,17 @@ def combat_tick(state,actions):
         if u.get("freeze",0)>0 and tick-u.get("last_freeze_tick",0)>=15 and tick%5==0:
             u["freeze"]=max(0,u["freeze"]-15)
         if u.get("stun_until",0)>tick:
+            u.pop("rush", None)
             u["vel"]=[0.0,0.0]
             u["pending_shot"]=None
             continue
         if u.get("root_until",0)>tick:
+            u.pop("rush", None)
             u["vel"]=[0.0,0.0]
+            continue
+        if "rush" in u:
+            rushing.add(uid)
+            tick_rush(state, uid, u, alive, hits, tick)
             continue
         dest=actions.get(uid,{}).get("move_to")
         if dest is None:
@@ -1507,6 +1634,19 @@ def combat_tick(state,actions):
             next_pos=min((p for p in options if can_move(state,origin,p,u["hero"])),key=lambda pos:distance(pos,dest),default=origin)
         u["vel"]=[round((next_pos[0]-origin[0])/DT,3),round((next_pos[1]-origin[1])/DT,3)]
         u["pos"]=[round(c,3) for c in next_pos]
+
+    # Evaluate the recovery bonus after resolving this tick's movement.
+    for u in alive.values():
+        elapsed = tick - u.get("last_combat_tick", 0)
+        if u.get("cocoon_hp", 0) > 0 or elapsed < REGEN_DELAY_TICKS or (elapsed - REGEN_DELAY_TICKS) % 5:
+            continue
+        max_hp = roster_stats(u["hero"])[0]
+        gears = u.get("gears", ())
+        if u["hp"] < max_hp:
+            rate = 0.195 if "health" in gears and not any(u["vel"]) else 0.13
+            u["hp"] = min(max_hp, u["hp"] + round(max_hp * rate))
+        elif "shield" in gears and u.get("gear_shield", 0) < 900:
+            u["gear_shield"] = min(900, u.get("gear_shield", 0) + 90)
 
     separate_units(state,alive)
     # Process Gray bidirectional portals (allies ONLY, portal built-in CD + must leave & re-step to trigger)
@@ -1532,7 +1672,6 @@ def combat_tick(state,actions):
             locked.add(uid)
         pt["locked"]=sorted(locked)
     state["portals"]=active_portals
-    hits={}
     # Settle active Ground Zones (damage, slow_damage, heal_damage, heal, stealth, damage_buff, root, mine)
     next_zones=[]
     for z in state.get("zones",[]):
@@ -1684,6 +1823,8 @@ def combat_tick(state,actions):
         if u.get("cocoon_hp",0)<=0 and u["ammo"]<cap_ammo and u["reload_tick"]<=tick:
             u["ammo"]+=1
             u["reload_tick"]=tick+reload_ticks(u["hero"], u.get("gears",()))
+        if uid in rushing:
+            continue
         # Release any windup/charged pending shot whose timer has elapsed
         ps=u.get("pending_shot")
         if ps is not None and tick>=ps["fire_tick"]:
@@ -1749,6 +1890,8 @@ def combat_tick(state,actions):
             if should_super:
                 u["last_combat_tick"]=tick
                 activate_super(state,uid,u,super_aim,alive,hits,bullets,tick)
+                if "rush" in u:
+                    continue
         if not order.get("fire") or tick<u["next_fire"] or not u["ammo"] or u.get("pending_shot") is not None:
             continue
         if aim is None or distance(u["pos"],aim)<.03: continue
@@ -1977,10 +2120,7 @@ def combat_tick(state,actions):
                 t_unit["pending_shot"]=None
             elif scc=="gale" or b.get("knockback",0)>0:
                 kb=3.0 if scc=="gale" else b["knockback"]
-                push_to=[t_unit["pos"][0]+b["vec"][0]*kb,t_unit["pos"][1]+b["vec"][1]*kb]
-                push_to=[max(RADIUS,min(bound-RADIUS,c)) for c,bound in zip(push_to,(WIDTH,HEIGHT))]
-                if can_move(state,t_unit["pos"],push_to,t_unit["hero"]):
-                    t_unit["pos"]=[round(c,3) for c in push_to]
+                knockback(state, t_unit, b["vec"], kb)
                 if scc=="gale":
                     t_unit["slow_until"]=max(t_unit.get("slow_until",0),tick+8)
             if b.get("spawn_zone"):
@@ -2054,6 +2194,7 @@ def combat_tick(state,actions):
                 u["hp"]=min(umhp,u["hp"]+2000)
                 u["band_aid_cd"]=tick+75
         if u["hp"]==0:
+            u.pop("rush", None)
             # Doug hot-dog revive mark: 2.0s (10 ticks) delayed revive in place at 100% FULL HP!
             # Keeps gems/bounty & awards no kill, but drops Brawl Ball if carrying.
             dm=u.get("marks",{}).pop("doug",None)
@@ -2230,13 +2371,14 @@ def observation(state,side):
             "role":"coach" if actor else "player" if state["phase"]=="battle" else None,
             "coach_turn":actor,"draft_action":kind,"can_submit":can_submit(state,side),
             "bans":state["bans"],"picks":state["picks"],"draft":state["draft"],"available":available(state) if actor else [],
+            "loadout_warnings":state.get("loadout_warnings", {}).get(side, []),
             "field":frame(state, viewer_side=side),"own_order_received":side in state["pending"],
             **({"result":finish_summary(state)} if state["phase"]=="finished" else {})}
 
 
 def rules_data():
     return {"protocol":PROTOCOL,"world":[WIDTH,HEIGHT],"data_date":DATA["snapshot"],
-            "model":"逐英雄真实 11 级数值、单/双/三/四弹夹、蓄力/前摇定身、星徽之力、随身妙具、极限充能与芭菲三件套(Buffies)；支持草丛视野遮蔽、可破坏墙体及六大核心模式独立规则。",
+            "model":"2D 战术沙盘。英雄使用参考面板及模拟技能。支持草丛视野、墙体和六种独立模式结算。",
             "balance":BALANCE,
             "maps":MAPS,"roster":ROSTER,"model_timing":{k:dict(zip(
                 ("fallback_projectile_speed","shot_interval"),v)) for k,v in ROLE_TIMING.items()},
@@ -2245,10 +2387,16 @@ def rules_data():
             "vision":{"bush_reveal_dist":BUSH_REVEAL_DIST,"stealth_reveal_dist":STEALTH_REVEAL_DIST,
                       "reveal_seconds":round(REVEAL_TICKS*DT,1),
                       "rule":"草丛隐藏敌方单位，近身 2 格或草内攻击/受伤显形；技能隐身近身 4 格显形。选手 observation() 仅返回可见敌人。"},
-            "buffies":"每位英雄满配三件套芭菲(Gadget/Star/Hyper Buffy)：妙具冷却-20%并附带次级特效、星徽被动+25%、极限充能延长+1.4秒(共6.4秒)且期间普攻附带灼烧与宽判定。",
+            "loadout":{"selectable_fields":["gears"],"max_gears":2,
+                       "fixed_fields":["star_power","gadget"],
+                       "warning_field":"loadout_warnings",
+                       "rule":"自动对战的教练可在开战前选强化装备。未支持的字段和无效装备会出现在本方警告中。健康装备仅在这一拍实际未移动时增强自然回复。"},
+            "buffies":"当前使用统一极限威能规则，未提供独立芭菲配置。",
+            "hypercharge":{"activation":"explicit","duration_seconds":round(DT*(HYPER_BASE_TICKS+HYPER_BUFFY_EXTRA_TICKS),1)},
+            "movement":{"rush_tiles_per_second":RUSH_SPEED,"collision":"冲刺每拍检测墙和边界，并按位移类型处理水域。击退止于首个阻挡处。自定义墙体通过 place_wall 验证占位。"},
             "coach_packet":{"revision":0,"hero":"piper"},
-            "player_packet":{"revision":8,"actions":{"A0":{"move_to":[7.5,4.2],"target":"B2","fire":True,"gadget":False,"hyper":False}}},
-            "actions":"move_to 为连续目的地。定点射击用 aim_at [x,y]，跟踪射击用 target；两者选其一。可选布尔字段 gadget（触发随身妙具）与 hyper（开启极限充能，满100放大招也会自动联动）。",
+            "player_packet":{"revision":8,"actions":{"A0":{"move_to":[7.5,4.2],"target":"B2","fire":True,"gadget":False,"hyper":False,"super":False}}},
+            "actions":"move_to 为连续目的地。定点射击用 aim_at [x,y]，跟踪射击用 target；两者选其一。gadget、hyper 和 super 可独立提交。旧策略省略 super 时沿用自动大招。",
             "gem_grab":{"goal":GEM_GOAL,"spawn_seconds":DT*GEM_SPAWN_TICKS,"second_gem_seconds":DT*GEM_SECOND_TICK,
                         "max_total":GEM_MAX_TOTAL,"ground_pause_cap":GEM_GROUND_CAP,
                         "countdown_seconds":DT*GEM_COUNTDOWN_TICKS,"time_limit":DT*GEM_LIMIT,

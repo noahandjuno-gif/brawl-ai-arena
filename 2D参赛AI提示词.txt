@@ -24,11 +24,11 @@
 
 ## v4.4 引擎核心接口与特性（先读 `sim2d.py` 和 `sample_team.py`）
 1. **1:1 原版 `33 × 21` 格真实瓦片地图**：238 张地图接入真实墙体、草丛、水面、出生点与官方热区坐标；六大核心模式（宝石争霸、乱斗足球、热点争夺、金库攻防、极限淘汰赛、赏金猎人）均按独立规则与真实限时结算（含金库 75%/50%/25% 阶段无敌护盾、乱斗足球主动消耗弹药/大招踢球）。
-2. **全 111 位英雄真实机制**：逐英雄 11 级数值、单/双/三/四弹夹、蓄力/前摇/自定身、脱战自然回血、星徽之力、随身妙具、极限充能与芭菲（Buffies）系统，以及各类标记、地面持续区域、实体召唤物、传送门、硬控（眩晕/沉默/定身/击退/拉人）与异空间隔离机制。
+2. **111 位英雄配置**：英雄参考面板配合沙盘技能。每位英雄有固定星徽和随身妙具。极限威能采用统一规则。
 3. **严格战争迷雾与防透视**：草丛/隐身敌人从 `obs` 中隐藏，且引擎禁止使用 `target` 追踪不可见目标。
 4. **自定义 `team.py` 标准接口（参考 `sample_team.py`）**：
    - `draft(obs) -> hero_id`：实时动态 BP 教练，可从 `Path(__file__).parent` 加载本队独立训练出的模型或统计数据。
-   - `choose_loadout(obs) -> {uid: {"gears": [g1, g2]}}`（可选）：BP 完成后、开战前由教练根据地图与双方阵容自主决定每位选手装配哪 2 件通用强化装备（`damage`/`shield`/`speed`/`health`/`vision`/`gadget_cd`；不实现则使用官方推荐默认配装）。
+   - `choose_loadout(obs) -> {uid: {"gears": [g1, g2]}}`（可选）：BP 完成后、开战前选至多两件基础强化装备（`damage`/`shield`/`speed`/`health`/`vision`/`gadget_cd`）。本方选手可通过 `obs["loadout_warnings"]` 读取无效装备或字段。
    - `act(obs) -> actions`：每 **0.2 秒（5Hz 人类级高频微操，`STEP_TICKS = 1`）** 调用一次，`obs["field"]` 包含 `units`、`bullets`、`zones`、`summons`、`portals` 等实时战场状态；返回：
      `{uid: {"move_to": [x, y], "aim_at": [tx, ty] | "target": eid, "fire": bool, "super": bool, "gadget": bool, "hyper": bool}}`
      （`super`、`gadget`、`hyper` 为可选布尔字段，支持完全独立控制释放时机）。

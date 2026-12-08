@@ -797,16 +797,19 @@ def run_match(map_id, seed, players, first=None, *, fast=False):
     while state["phase"] == "draft":
         side, _ = e.draft_actor(state)
         e.submit(state, side, decision(state, side, players[side]))
-    # Post-draft coach loadout selection (each side's coach picks 2 Gears per hero!)
+    # Collect both choices before applying either side's changes.
+    loadouts = {}
     for side in e.SIDES:
         prof = players[side]
         if "custom_team" in prof:
             mod = _load_team_module(prof["custom_team"])
             fn = getattr(mod, "choose_loadout", None)
             if callable(fn):
-                e.apply_loadout(state, side, fn(e.observation(state, side)))
+                loadouts[side] = fn(e.observation(state, side))
         else:
-            e.apply_loadout(state, side, default_coach_loadout(state, side))
+            loadouts[side] = default_coach_loadout(state, side)
+    for side, loadout in loadouts.items():
+        e.apply_loadout(state, side, loadout)
     while state["phase"] == "battle":
         for side in e.SIDES:
             e.submit(state, side, decision(state, side, players[side]))
