@@ -1,0 +1,57 @@
+2D 战术沙盘 · 比赛与训练
+======================
+
+入口是 arena2d.py，策略和回放协议为 2。它和之前的格子版可并行使用。角色名录与训练地图索引沿用 2026-12-08 的资料，共 111 位英雄（来自《荒野乱斗机制与英雄特性》手册，含雷伊与露比及全部普攻、超级技能与固有特性）和全部 261 张地图（覆盖 29 个模式），对应的原版 2D 俯视图已内置在 maps/ 目录中，并在 2D观赛.html 中支持原图底图叠加与全图预览。默认训练、复测和联赛仅使用宝石争霸地图，其他模式可加 --mode <模式> 或 --mode all。地图按上、中、下三路的墙、草与水面比例生成示意地形。水面拦住移动（具备水面移动特性的英雄除外）但不拦射击。英雄采用逐英雄 11 级生命、基准移速、射程与手册特性/超级技能，装弹按数据近似，伤害统一折算到示意单发模型。逐英雄数值与特性可在观赛页展开核对。阵容排名和胜率只对这套模拟有意义。
+
+快速看一局
+----------
+
+直接打开 2D观赛.html，按播放。它内置硬石矿井示例回放。另跑一局可导入自己的回放：
+
+  python3 arena2d.py play --map hard-rock-mine --seed 17 --replay 2D试玩.json
+  python3 arena2d.py rules
+
+训练与封存
+----------
+
+把「2D参赛AI提示词.txt」发给双方，替换阵营、目录和种子。一小时包含采集数据、训练和验证。用自己的策略也可以，只要输出本系统的协议。
+
+  python3 arena2d.py train --seconds 3600 --seed 1201 --out 2D训练-A
+
+产物有 policy.json、training.sqlite、report.json。数据库写入对局与候选，独立留出种子用于最终验证。短测请用另一输出目录。可选 bench --policy <策略> --seed <新种子> --pairs 4 做 4 张宝石图换边复测。
+
+自动联赛
+--------
+
+  python3 arena2d.py series --a 2D训练-A/policy.json --b 2D训练-B/policy.json --seed 951782 --pairs 4 --out 2D正式赛
+
+每组两场同图同种子、交换阵营和 BP 先手。--pairs 4 覆盖全部四张宝石图，共八场。输出目录保存积分表和回放。胜 3 分、负 0 分，平局双方 0 分。
+
+由 AI 现场担任教练与选手
+------------------------
+
+  python3 arena2d.py live-new --db 2D决赛.sqlite --map hard-rock-mine --seed 951782
+  python3 arena2d.py serve --db 2D决赛.sqlite
+
+主持人打开终端打印的地址即可直播观赛。每队只收到自己的令牌。
+
+  GET  /rules    字段、地图、职业属性、目标规则
+  GET  /state    Authorization: Bearer <本队令牌>
+  POST /submit   同样的 Authorization，JSON 正文
+
+先看 can_submit 和 revision。role=coach 交 {"revision":版本,"hero":"piper"}，role=player 为每位队员给动作，例如：
+
+  {"revision":8,"actions":{
+    "A0":{"move_to":[7.5,4.2],"target":"B0","fire":true},
+    "A1":{"move_to":[6.5,9.0],"aim_at":[13.6,8.1],"fire":true}
+  }}
+
+场地 24×14，坐标可带小数，左上角是原点。move_to 是连续移动目的地。target 是跟踪敌方编号，aim_at 是定点射击，两者任选其一。fire 控制持续射击。没给动作的人保持位置，暂不开火。双方交齐后才同时执行 2 秒，物理每 0.2 秒推进一拍。弹丸有速度与射程，墙会挡弹。宝石争霸由中央矿井每 7 秒出宝石，靠近可拾取，阵亡后宝石掉在场上。持有至少 10 颗且领先才进入 15 秒倒计时，领先丢失则取消。若打到 3 分 30 秒，按持有宝石数结算。同分为平局。其它模式保留原型用作实验。
+
+  python3 arena2d.py state --db 2D决赛.sqlite --side A
+  python3 arena2d.py auto --db 2D决赛.sqlite --side B --policy 2D训练-B/policy.json
+  python3 arena2d.py export --db 2D决赛.sqlite --out 2D决赛回放.json
+
+临时停止裁判服务后，还可以用同一个数据库继续。回放只公开已经结算的动作。自动训练、现场系统和回放都能在本机运行。
+
+旧版回放可以查看。本次定标改变了战斗结果，正式训练应重跑，现场对局需用 live-new 新开。

@@ -1,0 +1,12 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.sqlite
+*.sqlite-journal
+*.tmp
+地图_2D俯视图.zip
+2D训练-*/
+训练-*/
+2D正式赛/
+正式赛/
+试玩回放_*.json

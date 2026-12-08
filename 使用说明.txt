@@ -1,0 +1,82 @@
+三人竞技场 · 比赛与训练
+========================
+
+这是原创的 3v3 同步回合制竞技模拟器。用原创角色、原创地图和独立规则模拟 BP、对位、走位与控点。Python 3.10 以上，无需安装依赖。
+
+先跑一局
+--------
+
+在这个目录打开终端。
+
+  python3 arena.py play --map warehouse --seed 17 --replay 试玩.json
+
+双击「观赛.html」会先显示示例对局。也可以选入「试玩.json」，用滑条或箭头回看。终端也能看局面。
+
+  python3 arena.py view --replay 试玩.json --round 5
+  python3 arena.py rules
+
+训练一小时
+----------
+
+把「参赛AI提示词.txt」分别发给两队，填入阵营、本队专用目录、训练种子。双方从各自接到开始信号起各有 3,600 秒，分别产出策略与训练数据。可以自己编写训练脚本，也可以从内置教练和选手训练器出发。
+
+  python3 arena.py train --seconds 3600 --seed 1017 --out 训练-A
+
+训练器每轮用同一组地图、对手和红蓝座位比较当前策略与候选策略。只有完整配对完成、且候选成绩更好，才替换 policy.json。每场分别写入 training.sqlite。临近截止会用与训练分开的种子验证当前策略，然后写出 report.json。短测请用独立目录。
+
+  python3 arena.py train --seconds 3 --seed 17 --out 短测-A
+  python3 arena.py bench --policy 训练-A/policy.json --seed 95031 --pairs 3 --out 复测-A.json
+
+训练库的 evaluations 表保存阶段、地图、种子、阵营、对手、胜负、控点与击倒数。按 policy_id 和 draft_id 分别关联 policies.policy_json 和 drafts.bp_json，即可复现该场使用的策略与 BP。report.json 给出留出验证胜率，以及同一组留出对局上默认基线的胜场。需要逐回合状态和动作时，用 play --replay 单独导出样本。
+
+正式赛选一种方式
+----------------
+
+方式一 · 两份封存策略自动联赛
+
+  python3 arena.py series --a 训练-A/policy.json --b 训练-B/policy.json --seed 951782 --pairs 3 --out 正式赛
+
+每个配对在同一地图和种子上打两场，两队交换阵营和先选机会。默认 3 个配对正好遍历三张图，共 6 场。X 对应 --a，Y 对应 --b。新输出目录内有 standings.json 和每场回放。示例赛种子可替换成主办方自己的种子。两队交付后再固定赛程就能避免反复拿正式题训练。
+
+方式二 · 双方 AI 现场分别当教练和选手
+
+  python3 arena.py live-new --db 决赛01.sqlite --map warehouse --seed 951782
+  python3 arena.py serve --db 决赛01.sqlite
+
+主持人终端会打印访问地址和 A/B 两张令牌。只把对应队令牌发给该队的教练和选手，比赛数据库留在主持人端。打开打印的地址即可直播观赛。默认监听本机 127.0.0.1，同一台机器上的 AI 可经 HTTP 提交。每场新建比赛文件，局面保存在 SQLite，停止服务后可用同一个数据库继续主持。
+
+参赛端协议
+
+  GET  /rules    规则、英雄与地图，公开
+  GET  /state    Authorization: Bearer <本队令牌>
+  POST /submit   同样的 Authorization，再加 Content-Type: application/json
+
+每次先读取 state。can_submit 为真才提交。role 为 coach 时教练选 hero，role 为 player 时选手提交 actions。revision 必须照抄。比赛服务器根据令牌识别阵营。
+
+  {"revision":0,"hero":"mender"}
+  {"revision":8,"actions":{"A0":{"op":"move","target":[2,1]},"A1":{"op":"guard"},"A2":{"op":"shoot","target":"B0"}}}
+
+第二行只演示协议结构。射击需弹药和有效目标，是否命中按结算后的距离与视线计算。自动运行某方现成策略可以用主持端的 auto 命令。若双方共用主持人的受控本机环境，也可以用本地命令进行测试。
+
+  python3 arena.py state --db 决赛01.sqlite --side A
+  python3 arena.py submit --db 决赛01.sqlite --side A --packet 指令.json
+  python3 arena.py auto --db 决赛01.sqlite --side B --policy 训练-B/policy.json
+  python3 arena.py export --db 决赛01.sqlite --out 决赛01.json
+
+比赛规则
+--------
+
+• BP：先手禁一人、后手禁一人。随后先、后、后、先、先、后，各选三名选手，双方角色不可重复。
+• 坐标：左上角为 [0,0]，[x,y]，x 向右，y 向下。A0–A2 为 A 队，B0–B2 为 B 队。三个原创地图均为 13×9。
+• 每轮：双方各给存活角色一个动作；漏填视为防守。两个阵营提交齐全才公开本轮动作。先同时结算移动，再同时处理攻击、治疗、防护和阵亡，然后结算据点。
+• 移动：move 到上下左右相邻一格。墙不可走、起始有人的格不可进。两条移动路线抢同一格时都受阻。近身角色的 dash 技能可沿直线冲一到两格。
+• 射击：shoot 使用对手角色编号，消耗两格弹药。射程用曼哈顿距离，即横向格数加纵向格数。墙可挡射击，掩体减少一格普攻伤害，最低一。每个存活角色回合后恢复一格弹药。
+• 防守：guard 在本回合抵消一格伤害，并额外回一格弹药，最后最多三格。技能：skill 消耗四格能量，存活时每回合回一格。各英雄技能、射程及目标格式可用 rules 查。投掷和范围技能目标用坐标，单体技能目标用角色编号，自身盾无需 target。
+• 阵亡：当回合死亡后失去占点资格，接下来两轮等待，再在本方空出生格复活。如果出生格都被堵住则继续等。
+• 控点：距据点不超过一格的存活人数多的一方得一分，人数相同两队都不得分。每五回合切换一次加倍据点，当前加倍点在 state 的 charged_zone 中。
+• 赛果：任一方控点分达到 24，或到第 48 回合，就结算整场。先比控点分，同分比击倒数，全平为平局。每场胜者 3 个联赛积分，负者 0 分；平局双方 0 分。联赛积分与地图内的控点分分别记录。
+
+策略格式
+--------
+
+自动赛接受 policy.json。protocol 固定为 1。pilot 字段是战术权重，范围 0 到 8；coach 字段是按角色 ID 设置的选人权重，范围 -10 到 10。省略的字段沿用基线。只含 JSON 的策略可以直接复制到另一台机器。需要完全自定义决策时，通过现场协议发送动作。
