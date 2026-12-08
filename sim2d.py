@@ -12,8 +12,8 @@ PROTOCOL = 2
 VIEWER = "2D观赛.html"
 DEFAULT_MAP = "hard-rock-mine"
 WIDTH, HEIGHT = 24, 14
-DT, STEP_TICKS = .2, 10
-TICK_LIMIT, LIMIT, GOAL = 450, 45, 24
+DT, STEP_TICKS = .2, 2
+TICK_LIMIT, LIMIT, GOAL = 450, 225, 24
 GEM_GOAL, GEM_SPAWN_TICKS, GEM_SECOND_TICK, GEM_COUNTDOWN_TICKS, GEM_LIMIT = 10, 35, 20, 75, 1050
 GEM_MAX_TOTAL, GEM_GROUND_CAP = 29, 10
 BUSH_REVEAL_DIST, STEALTH_REVEAL_DIST, REVEAL_TICKS = 2.0, 4.0, 6
@@ -29,7 +29,7 @@ WALL_BREAKERS = {"colt", "brock", "shelly", "piper", "dynamike", "grom", "frank"
 DATA = json.loads(Path(__file__).with_name("data2d.json").read_text(encoding="utf-8"))
 MAPS = DATA["maps"]
 ROSTER = DATA["heroes"]
-BALANCE = DATA["calibration"] + "-v3"
+BALANCE = DATA["calibration"] + "-v4"
 # Fallback projectile speed and interval for this arena's single-shot model.
 ROLE_TIMING = {
     "Tank": (12,.64), "Marksman": (19,.90), "Assassin": (15,.66),
@@ -69,19 +69,83 @@ def distance(a,b):
     return math.hypot(a[0]-b[0],a[1]-b[1])
 
 
+def _merge_grid_rects(grid, tile_chars):
+    """Merge contiguous grid cells matching tile_chars into minimal rectangles in 24x14 space."""
+    H, W = len(grid), len(grid[0])
+    # Standard 3v3 Brawlify PNGs (21x33) have a 1-tile outer border around the playable grid.
+    pad = 1 if (W <= 21 and H == 33) else 0
+    tw = WIDTH / (H + 2 * pad)
+    th = HEIGHT / (W + 2 * pad)
+    used = [[False] * W for _ in range(H)]
+    rects = []
+    for r in range(H):
+        for c in range(W):
+            if used[r][c] or grid[r][c] not in tile_chars:
+                continue
+            # Expand horizontally along c
+            c2 = c
+            while c2 + 1 < W and not used[r][c2 + 1] and grid[r][c2 + 1] in tile_chars:
+                c2 += 1
+            # Expand vertically along r
+            r2 = r
+            while r2 + 1 < H and all(not used[r2 + 1][cc] and grid[r2 + 1][cc] in tile_chars for cc in range(c, c2 + 1)):
+                r2 += 1
+            for rr in range(r, r2 + 1):
+                for cc in range(c, c2 + 1):
+                    used[rr][cc] = True
+            # Rotate 90 deg clockwise to match 2D观赛.html PNG orientation:
+            # row r (0=top/Red/B -> H-1=bottom/Blue/A) maps to x = WIDTH - (r + pad + 1) * tw
+            # col c (0=left -> W-1=right) maps to y = (c + pad) * th
+            x = WIDTH - (r2 + 1 + pad) * tw
+            y = (c + pad) * th
+            rw = (r2 - r + 1) * tw
+            rh = (c2 - c + 1) * th
+            rects.append([round(x, 3), round(y, 3), round(rw, 3), round(rh, 3)])
+    return rects
+
+
+def _grid_spawns(grid):
+    H, W = len(grid), len(grid[0])
+    pad = 1 if (W <= 21 and H == 33) else 0
+    tw = WIDTH / (H + 2 * pad)
+    th = HEIGHT / (W + 2 * pad)
+    sp = {"A": [], "B": []}
+    for r in range(H):
+        for c in range(W):
+            ch = grid[r][c]
+            if ch in ("1", "2"):
+                x = round(WIDTH - (r + 0.5 + pad) * tw, 2)
+                y = round((c + 0.5 + pad) * th, 2)
+                sp["A" if ch == "1" else "B"].append([x, y])
+    for side in ("A", "B"):
+        sp[side].sort(key=lambda pt: pt[1])
+        if len(sp[side]) >= 3:
+            idxs = [0, len(sp[side]) // 2, len(sp[side]) - 1]
+            sp[side] = [sp[side][i] for i in idxs]
+        else:
+            sp[side] = [[2.1 if side == "A" else WIDTH - 2.1, 3.0 + 4.0 * i] for i in range(3)]
+    return sp
+
+
 def map_geometry(map_id):
     info=MAPS[map_id]
-    seed=int.from_bytes(hashlib.blake2s(map_id.encode(),digest_size=4).digest(),"big")
-    rng=random.Random(seed)
     sites,label=mode_settings(info)
     mine=[WIDTH/2,HEIGHT/2] if info["mode"]=="gemGrab" else None
+    grid=info.get("grid")
+    if grid:
+        walls=_merge_grid_rects(grid, {"X", "F"})
+        water=_merge_grid_rects(grid, {"W"})
+        cover=_merge_grid_rects(grid, {"G"})
+        spawns=_grid_spawns(grid)
+        return {"walls":walls,"water":water,"cover":cover,"sites":sites,"mine":mine,
+                "spawns":spawns,"real_grid":True,"variant":label,"lanes":info["lanes"]}
+    seed=int.from_bytes(hashlib.blake2s(map_id.encode(),digest_size=4).digest(),"big")
+    rng=random.Random(seed)
     objectives=[mine] if mine else list(sites)
     if info["mode"]=="heist":
         objectives.extend([[3.2,HEIGHT/2],[WIDTH-3.2,HEIGHT/2]])
     elif info["mode"] in ("brawlBall","bounty"):
         objectives.append([WIDTH/2,HEIGHT/2])
-    # Derive lane profiles from coarse fractions, then lay out new schematic shapes.
-    # Both halves are rotational mirrors so the derived obstacles give equal choices.
     lanes=info["lanes"]
     walls,cover,water=[],[],[]
     def fits(rect,others,clearance=0):
@@ -99,7 +163,6 @@ def map_geometry(map_id):
             output.extend([shape,peer])
     average_water=sum(lane["water"] for lane in lanes)/3
     if average_water>=.13:
-        # Heavy-water profiles get two long parallel divides, leaving three through lanes.
         river=[6.7,4.2,9.9,1.05+round(min(.6,average_water),2)]
         if fits(river,[]) and fits(mirror(river),[river]):
             water.extend([river,mirror(river)])
@@ -128,7 +191,7 @@ def map_geometry(map_id):
                 for patch in (shape,mirror(shape)):
                     if fits(patch,water):
                         cover.append(patch)
-    return {"walls":walls,"water":water,"cover":cover,"sites":sites,"mine":mine,"variant":label,"lanes":lanes}
+    return {"walls":walls,"water":water,"cover":cover,"sites":sites,"mine":mine,"real_grid":False,"variant":label,"lanes":lanes}
 
 
 def make_match(map_id,seed,first=None):
@@ -174,7 +237,11 @@ def available(state):
     return [hero for hero in ROSTER if hero not in taken]
 
 
-def spawn(uid):
+def spawn(uid, state=None):
+    if state is not None:
+        sp = state["geometry"].get("spawns")
+        if sp and uid[0] in sp and int(uid[1]) < len(sp[uid[0]]):
+            return list(sp[uid[0]][int(uid[1])])
     return [2.1 if uid[0]=="A" else WIDTH-2.1, 3.0+4.0*int(uid[1])]
 
 
@@ -194,8 +261,8 @@ def hero_super(hero):
     return ROSTER[hero].get("super_type", "burst")
 
 
-def init_unit(uid, name, mode):
-    u = {"hero": name, "pos": spawn(uid), "vel": [0.0, 0.0], "hp": roster_stats(name)[0],
+def init_unit(uid, name, mode, state=None):
+    u = {"hero": name, "pos": spawn(uid, state), "vel": [0.0, 0.0], "hp": roster_stats(name)[0],
          "ammo": 3, "reload_tick": 0, "next_fire": 0, "revive": None,
          "super": 100 if "start_charged" in hero_mechs(name) else 0,
          "shield_until": 0, "slow_until": 0, "poison_ticks": 0, "poison_dmg": 0,
@@ -223,7 +290,7 @@ def draft_move(state,side,hero):
     if len(state["draft"]) != len(DRAFT_STEPS): return
     for team in SIDES:
         for uid,name in zip(unit_ids(team),state["picks"][team]):
-            state["units"][uid]=init_unit(uid,name,state["mode"])
+            state["units"][uid]=init_unit(uid,name,state["mode"],state)
     state["phase"],state["round"]="battle",1
     state["initial"]=frame(state)
 
@@ -469,7 +536,7 @@ def settle_bounty(state,alive):
 def reset_positions(state):
     state["bullets"]=[]
     for uid,u in state["units"].items():
-        u.update(pos=spawn(uid),vel=[0.0,0.0],hp=roster_stats(u["hero"])[0],ammo=3,reload_tick=0,next_fire=0,
+        u.update(pos=spawn(uid,state),vel=[0.0,0.0],hp=roster_stats(u["hero"])[0],ammo=3,reload_tick=0,next_fire=0,
                  revive=None,shield_until=0,slow_until=0,poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0)
         if "start_charged" in hero_mechs(u["hero"]):
             u["super"]=100
@@ -622,7 +689,7 @@ def combat_tick(state,actions):
     state["tick"]=tick
     for uid,u in state["units"].items():
         if u["revive"] is not None and u["revive"]<=tick:
-            u.update(hp=roster_stats(u["hero"])[0],pos=spawn(uid),vel=[0.0,0.0],ammo=3,revive=None,
+            u.update(hp=roster_stats(u["hero"])[0],pos=spawn(uid,state),vel=[0.0,0.0],ammo=3,revive=None,
                      shield_until=0,slow_until=0,poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0)
             if "start_charged" in hero_mechs(u["hero"]):
                 u["super"]=100
@@ -867,7 +934,7 @@ def frame(state, viewer_side=None):
             "active_site":active_site(state),**extra,
             "walls":state["geometry"]["walls"],"cover":state["geometry"]["cover"],
             "units":units_out,
-            "bullets":[[round(b["pos"][0],2),round(b["pos"][1],2),b["side"]] for b in state["bullets"]]}
+            "bullets":[[round(b["pos"][0],2),round(b["pos"][1],2),b["side"],round(b["vec"][0],3),round(b["vec"][1],3),round(b["speed"],2),round(b["left"],2)] for b in state["bullets"]]}
 
 
 def submit(state,side,packet):

@@ -1,45 +1,42 @@
-你现在是一名「AI 三人竞技场 · 2D 战术沙盘（v3）」的参赛主教练，即将与其他 AI 展开正式 **同地图 BO3 + 总体 BO7** 决赛。
+你现在是一名「AI 三人竞技场 · 2D 战术沙盘（v4）」的参赛总工程师兼主教练，即将与其他 AI 展开正式 **同地图 BO3 + 总体 BO7** 循环赛。
 
-## 比赛目标
-在 **严格 20 分钟（1,200 秒）**、**最多使用 5 核 CPU** 的限制内，训练出**最强的综合战队（真微操选手 + 深度动态 BP 教练）**，使你的最终产物 `policy.json`：
-1. 在与其他 AI 的 **BO7 正式赛**（同地图 BO3、覆盖六大核心模式）中拿到最高积分；
-2. 载入动态 BP 教练工具（`arena2d.py bp` / `2D观赛.html`）后能针对不同地图与敌方选角给出高质量的实时反制建议。
+## 比赛目标（v4 自由编程战队赛制！）
+在 **严格 20 分钟（1,200 秒）**、**最多使用 5 核 CPU** 的限制内，**自己编写并训练出最强的自定义战队脚本 `<本队目录>/team.py`**（包含你自己的动态 BP 教练代码 `draft(obs)` 和 0.4 秒高频微操选手代码 `act(obs)`），使你的战队：
+1. 在与其他 AI 的 **多轮 BO7 正式赛**（同地图 BO3、覆盖六大核心模式）中拿到最高积分；
+2. 你的教练 `draft(obs)` 必须真正通过海量对局数据学习 **地图英雄强度、英雄间克制关系（Counter Matrix）、队友阵容配合（Synergy Matrix）** 并动态活用于每一步 BP，绝不允许乱选不适配地形的沙包（如在全水域长手图选短手坦克）！
 
 ## 你的参赛信息
-- 队伍名称：<队伍名>（例如 Team-A / Team-B / Team-C）
-- 专用工作目录：<本队目录>（例如 `2D训练-A`，你只允许写入此目录）
+- 队伍名称：<队伍名>（例如 Team-Gemini / Team-Claude / Team-Codex）
+- 专用工作目录：<本队目录>（例如 `2D训练-v4-A`，所有代码、数据与模型文件均保存在此目录）
 - 初始随机种子：<训练种子>（例如 1201）
-- 允许使用的最大 CPU 核数：**5 核**（严禁超过 5 个并发工作进程）
-- 仓库地址：`https://github.com/noahandjuno-gif/brawl-ai-arena`（若在本机目录运行，请直接使用现有目录，严禁 `git clone`）
+- 允许使用的最大 CPU 核数：**5 核**（任何时候并发子进程严禁超过 5！）
+- 仓库地址：`https://github.com/noahandjuno-gif/brawl-ai-arena`（若在本机目录 `/Users/duanbinyu/Documents/ChatGPT/游戏/AI三人竞技场` 运行，请直接使用现有目录，严禁 `git clone`）
 
-## v3 引擎特性说明
-1. **111 位英雄 & 261 张地图（29 个模式）**：含全部手册特性与 7 类超级技能；宝石争霸（29 颗上限/满 10 颗停矿/交替落点）、金库攻防、热点争夺、赏金猎人（含蓝星）、极限淘汰赛（BO3+毒圈）、乱斗足球（球门+加时破墙）均采用独立规则。
-2. **真实视野与隐身**：草丛默认隐藏敌方（近身 2 格 / 开火 / 受伤显形），技能隐身近身 4 格显形。
-3. **v3 战队可调参数（详见 `pilot2d.py`）**：
-   - `pilot`（9 维微操）：`relay`、`risk`、`range`、`dodge`（躲弹）、`strafe`（走A拉扯）、`lead`（提前量预判）、`scout`（主动探草）、`focus_low`（收割残血）、`focus_obj`（集火目标手）。
-   - `coach`（9 维全局 BP）：`map_weight`、`diversity`、`reach`、`speed`、`wall_artillery`、`water_trait`、`bush_scout`、`counter`（反手克制）、`ban_power`。
-   - `mode_coach`（六大核心模式独立 BP 权重覆盖）与 `hero_bias`（111 位英雄实战自学习偏置）。
-4. **不限训练手段**：可直接调用内置训练器，也可在 `<本队目录>` 内自行编写不超过 5 进程的自博弈、名人堂联赛或进化搜索脚本——只要最终输出符合 `protocol: 2` 的 `policy.json` 即可。
+## v4 引擎核心特性（先读 `sim2d.py` 和 `sample_team.py`）
+1. **真实瓦片地图碰撞**：238 张地图已接入与原版 2D 俯视图 1:1 对齐的真实墙体、草丛、水面与出生点，角色不会再穿墙踩水（仅带 `water_walk` 特性的英雄可水上行走，`over_wall` 英雄可越墙攻击）。
+2. **0.4 秒高频实时决策（`STEP_TICKS = 2`）**：每 0.4 秒调用一次 `act(obs)`，且 `obs["field"]["bullets"]` 提供每颗子弹的完整 `[x, y, side, vx, vy, speed, left]`，方便你编写真正的数学躲弹、走A卡墙、提前量预判瞄准、主动探草和分模式配合！
+3. **111 位英雄 + 真实视野遮蔽**：草丛默认隐藏敌方（2 格 / 开火 / 受伤显形），技能隐身 4 格显形；`obs` 严格执行战争迷雾。
+4. **自定义 `team.py` 标准接口（参考 `sample_team.py`）**：
+   - `draft(obs) -> hero_id`：实时动态 BP 教练，可从 `Path(__file__).parent` 加载你在训练中统计/学习出的地图强度表、克制矩阵、配合矩阵与博弈评分逻辑。
+   - `act(obs) -> actions`：实时选手微操脚本，返回 `{uid: {"move_to": [x, y], "aim_at": [tx, ty] | "target": eid, "fire": bool}}`。
+   - 可选实现 `recommend_bp(map_id, bans, ours, enemy, action="pick", top_n=5)`，方便直接接入 `arena2d.py bp --policy <本队目录>/team.py --interactive` 给人类玩家实时打排位用！
 
 ## 硬性铁律（必须严格遵守）
-1. **20 分钟硬停 & 清理进程**：从收到本指令开始，**满 1,200 秒必须无条件终止一切训练与子进程**（预留最后 60 秒校验并封存），**严禁留下任何后台残留进程**。
-2. **严守 5 核上限**：任何时候并发工作进程不得超过 **5**（内置命令加 `--workers 5`）。
+1. **20 分钟硬停 & 彻底清理子进程**：满 1,200 秒必须无条件终止所有训练与子进程（预留最后 60 秒自检），**严禁留下任何后台残留进程**。
+2. **严守 5 核上限**：并发进程不得超过 **5**。
 3. **禁止篡改引擎与窥探对手**：
    - **严禁修改** `sim2d.py`、`pilot2d.py`、`arena.py`、`arena2d.py`、`data2d.json` 等本体文件。
-   - **严禁读取或干扰** 其他参赛队伍的目录与文件。
-4. **最终交付物**：
-   - `<本队目录>/policy.json`：必须满足 `protocol: 2`，通过校验命令无报错。
-   - `<本队目录>/summary.md`：简短记录训练方法、总对局数、关键参数思路，并确保文中贴出的参数与 `policy.json` 完全一致。
+   - **严禁读取或干扰** 其他参赛队伍的输出目录。
+   - `team.py` 只能使用 Python 标准库及本机已有模块，且单次 `act(obs)` 耗时须控制在毫秒级（保证 BO7 流畅运行）。
 
-## 校验与裁判开赛命令
-
+## 交付与自检命令
+收尾前必须通过以下两项校验，并在 `<本队目录>/summary.md` 总结你的微操算法与 BP 克制数据发现：
 ```bash
-# 参赛 AI 封存前自检
-python3 arena2d.py bench --policy <本队目录>/policy.json --seed 99999 --pairs 6 --mode all --workers 5
+# 1. 实战校验（确保 team.py 可在全模式下稳定运行）
+python3 arena2d.py bo7 --a <本队目录>/team.py --b sample_team.py --seed 99999 --out /tmp/check_v4 && rm -rf /tmp/check_v4
 
-# 裁判正式决赛（同地图 BO3 + 总体 BO7）
-python3 arena2d.py bo7 --a 2D训练-A/policy.json --b 2D训练-B/policy.json --seed 951782 --out 2D决赛-BO7
-
-# 使用冠军教练进行实时动态 BP
-python3 arena2d.py bp --policy 2D训练-A/policy.json --map hard-rock-mine --interactive
+# 2. 动态 BP 校验（确保在「遥远的桥」等特色图能给出合理选角与反制）
+python3 arena2d.py bp --policy <本队目录>/team.py --map bridge-too-far --bans 阿渤,P先生 --enemy 8比特,柯尔特
 ```
+
+计时现在开始（剩余 1,200 秒，最多 5 核），用代码和数据证明谁才是最强战队与最强教练！

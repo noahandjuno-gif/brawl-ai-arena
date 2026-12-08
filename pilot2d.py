@@ -1,9 +1,29 @@
-"""Advanced tactical micro (dodging, strafing, lead aiming, bush scouting) and deep BP coach."""
+"""Advanced tactical micro (dodging, strafing, lead aiming, bush scouting), deep BP coach, and custom team.py loader."""
+import importlib.util
 import json
 import math
 from pathlib import Path
 
 import sim2d as e
+
+
+_TEAM_CACHE = {}
+
+
+def _load_team_module(path_str):
+    resolved = str(Path(path_str).resolve())
+    mod = _TEAM_CACHE.get(resolved)
+    if mod is not None:
+        return mod
+    spec = importlib.util.spec_from_file_location(f"custom_team_{abs(hash(resolved))}", resolved)
+    if spec is None or spec.loader is None:
+        raise ValueError(f"无法加载自定义战队模块：{path_str}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if not callable(getattr(mod, "draft", None)) or not callable(getattr(mod, "act", None)):
+        raise ValueError(f"{path_str} 必须实现 draft(obs) 和 act(obs) 两个函数。")
+    _TEAM_CACHE[resolved] = mod
+    return mod
 
 
 CORE_MODES = ("gemGrab", "brawlBall", "hotZone", "heist", "knockout", "bounty")
@@ -78,7 +98,12 @@ def load(path):
     result = baseline()
     if path is None:
         return result
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    p_obj = Path(path)
+    if p_obj.suffix == ".py":
+        resolved = str(p_obj.resolve())
+        _load_team_module(resolved)
+        return {"protocol": e.PROTOCOL, "balance": e.BALANCE, "custom_team": resolved}
+    raw = json.loads(p_obj.read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or raw.get("protocol") != e.PROTOCOL:
         raise ValueError("2D 策略需要 protocol: 2。")
     for group, defaults in FIELDS.items():
@@ -281,6 +306,36 @@ def recommend_bp(profile, map_id, bans=(), ours=(), enemy=(), action="pick", top
     """Real-time dynamic BP recommendation given current bans, ally picks, and enemy picks."""
     if map_id not in e.MAPS:
         raise ValueError(f"未知地图：{map_id}")
+    if "custom_team" in profile:
+        mod = _load_team_module(profile["custom_team"])
+        if callable(getattr(mod, "recommend_bp", None)):
+            return mod.recommend_bp(map_id, list(bans), list(ours), list(enemy), action=action, top_n=top_n)
+        # Fallback: iteratively query draft(obs) to produce Top-N picks/bans
+        used = set(bans) | set(ours) | set(enemy)
+        recs = []
+        avail = [h for h in e.ROSTER if h not in used]
+        for _ in range(min(top_n, len(avail))):
+            fake_obs = {
+                "protocol": e.PROTOCOL, "map": map_id, "map_name": e.MAPS[map_id]["name"],
+                "mode": e.MAPS[map_id]["mode"], "geometry": e.map_geometry(map_id),
+                "phase": "draft", "role": "coach", "you": "A", "draft_action": action,
+                "bans": list(bans), "picks": {"A": list(ours), "B": list(enemy)},
+                "available": list(avail),
+            }
+            pick = mod.draft(fake_obs)
+            if pick not in avail:
+                break
+            avail.remove(pick)
+            recs.append({
+                "hero": pick, "name": e.ROSTER[pick]["name"], "role": e.ROSTER[pick]["roleCn"],
+                "score": round(top_n - len(recs), 2), "reasons": ["自定义 AI 教练实时决策"],
+            })
+        info = e.MAPS[map_id]
+        return {
+            "map": map_id, "map_name": info["name"], "mode": info["modeCn"],
+            "action": action, "bans": list(bans), "ours": list(ours), "enemy": list(enemy),
+            "recommendations": recs,
+        }
     used = set(bans) | set(ours) | set(enemy)
     is_ban = action == "ban"
     scored = []
@@ -366,15 +421,26 @@ def waypoint(state, start, dst, hero=None):
         return dst
     candidates = []
     blocks = state["geometry"]["walls"] + ([] if hero and "water_walk" in e.hero_mechs(hero) else state["geometry"].get("water", []))
+    delta = e.RADIUS + .16
     for x, y, w, h in blocks:
-        delta = e.RADIUS + .19
+        if min(abs(start[0] - x), abs(start[0] - (x + w))) > 6.0 and min(abs(dst[0] - x), abs(dst[0] - (x + w))) > 6.0:
+            continue
         for pos in ([x - delta, y - delta], [x + w + delta, y - delta],
                     [x - delta, y + h + delta], [x + w + delta, y + h + delta]):
-            if e.distance(start, pos) > .28 and e.can_move(state, start, pos, hero):
+            if e.distance(start, pos) > .22 and e.can_move(state, start, pos, hero):
                 viable = e.can_move(state, pos, dst, hero)
                 candidates.append((e.distance(start, pos) + e.distance(pos, dst) + (0 if viable else 3.2), pos))
     if candidates:
         return min(candidates, key=lambda row: row[0])[1]
+    # Local 8-direction detour around tight real-grid corridors
+    ang0 = math.atan2(dst[1] - start[1], dst[0] - start[0])
+    for turn in (0.45, -0.45, 0.95, -0.95, 1.5, -1.5, 2.2, -2.2):
+        step = [
+            max(e.RADIUS, min(e.WIDTH - e.RADIUS, start[0] + math.cos(ang0 + turn) * 1.15)),
+            max(e.RADIUS, min(e.HEIGHT - e.RADIUS, start[1] + math.sin(ang0 + turn) * 1.15)),
+        ]
+        if e.can_move(state, start, step, hero):
+            return step
     return dst
 
 
@@ -655,6 +721,14 @@ def decision(state, side, profile):
     if not e.can_submit(state, side):
         raise ValueError("当前不能为该阵营提交。")
     packet = {"revision": state["revision"]}
+    if "custom_team" in profile:
+        mod = _load_team_module(profile["custom_team"])
+        obs = e.observation(state, side)
+        if state["phase"] == "draft":
+            packet["hero"] = mod.draft(obs)
+        else:
+            packet["actions"] = mod.act(obs)
+        return packet
     if state["phase"] == "draft":
         packet["hero"] = coach(state, side, profile)
     else:
