@@ -23,7 +23,7 @@ KNOCKOUT_ROUND_LIMIT, KNOCKOUT_GAS_START, KNOCKOUT_WIN_ROUNDS = 300, 120, 2
 BALL_GOAL, BALL_LIMIT, BALL_OVERTIME = 2, 750, 600
 DEFAULT_TOURNAMENT_MODE = "gemGrab"
 RADIUS = .45
-STEALTH_HEROES = {"leon", "sandy", "alli"}
+STEALTH_HEROES = {"leon", "sy", "alli"}
 WALL_BREAKERS = {"colt", "brock", "shelly", "piper", "dynamike", "grom", "frank", "bull", "elprimo", "gene", "pearl"}
 
 DATA = json.loads(Path(__file__).with_name("data2d.json").read_text(encoding="utf-8"))
