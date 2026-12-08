@@ -31,8 +31,11 @@ python3 arena2d.py play --map afterparty --seed 17 --replay 余兴派对.json
 ### 3. 自动训练与联赛
 
 ```bash
-# 训练 AI 策略（示例 60 秒快测）
+# 训练 AI 策略（默认自动启用全部 CPU 核心多进程并行，示例 60 秒快测）
 python3 arena2d.py train --seconds 60 --seed 1201 --out 2D训练-A
+
+# 按目标局数满核狂训（例如直接刷 100,000 局）
+python3 arena2d.py train --games 100000 --seed 1201 --mode all --out 2D训练-十万局
 
 # 双方策略自动打多场换边联赛
 python3 arena2d.py series --a 2D训练-A/policy.json --b 2D训练-B/policy.json --seed 951782 --pairs 4 --out 2D正式赛

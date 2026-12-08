@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Tournament host, live JSON protocol, and baseline training tools."""
 import argparse
+import importlib
 import json
+import os
 import random
 import secrets
 import sqlite3
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -208,6 +211,24 @@ def series(args):
     show(report)
 
 
+_WORKER_E = None
+_WORKER_P = None
+
+
+def _init_worker(engine_name, policy_name):
+    global _WORKER_E, _WORKER_P
+    _WORKER_E = importlib.import_module(engine_name)
+    _WORKER_P = importlib.import_module(policy_name)
+
+
+def _run_eval_task(task):
+    profile, seed, map_id, side, style = task
+    opponent = _WORKER_P.baseline(style)
+    play_fn = getattr(_WORKER_P, "run_match_fast", _WORKER_P.run_match)
+    state = play_fn(map_id, seed, {side: profile, _WORKER_E.other(side): opponent})
+    return _WORKER_E.finish_summary(state)
+
+
 def training_game(policy, seed, map_id, side, style):
     opponent=p.baseline(style)
     play_training=getattr(p,"run_match_fast",p.run_match)
@@ -235,10 +256,18 @@ def grade(summary, side):
 
 def bench(args):
     profile=p.load(args.policy)
-    records=[]
-    for seed, map_id, side, style in schedule(args.seed,"benchmark",args.pairs,mode=getattr(args,"mode",None)):
-        result=training_game(profile,seed,map_id,side,style)
-        records.append({"side":side,"opponent":style,**result})
+    workers=max(1,getattr(args,"workers",os.cpu_count() or 1))
+    slots=list(schedule(args.seed,"benchmark",args.pairs,mode=getattr(args,"mode",None)))
+    if workers>1 and len(slots)>1:
+        tasks=[(profile,seed,map_id,side,style) for seed,map_id,side,style in slots]
+        with ProcessPoolExecutor(max_workers=min(workers,len(tasks)),initializer=_init_worker,initargs=(e.__name__,p.__name__)) as pool:
+            outcomes=list(pool.map(_run_eval_task,tasks))
+        records=[{"side":side,"opponent":style,**result} for (_,_,side,style),result in zip(slots,outcomes)]
+    else:
+        records=[]
+        for seed, map_id, side, style in slots:
+            result=training_game(profile,seed,map_id,side,style)
+            records.append({"side":side,"opponent":style,**result})
     summary={
         "games":len(records), "wins":sum(x["winner"]==x["side"] for x in records),
         "draws":sum(x["winner"] is None for x in records),
@@ -258,11 +287,17 @@ def train(args):
     current=p.load(args.initial)
     champion_file=directory/"policy.json"
     write_json(champion_file,current)
-    budget_end=start+args.seconds
-    reserve=min(15,args.seconds*.2)
-    iteration=accepted=0
+    workers=max(1,getattr(args,"workers",os.cpu_count() or 1))
+    target_games=getattr(args,"games",None)
+    seconds_budget=args.seconds if args.seconds is not None else (86400 if target_games else 3600)
+    budget_end=start+seconds_budget
+    reserve=min(15,seconds_budget*.15)
+    iteration=accepted=total_train_games=0
+    n_candidates=1 if workers==1 else max(2,workers//2)
     with closing(sqlite3.connect(directory/"training.sqlite")) as db:
         db.executescript("""
+          PRAGMA journal_mode=WAL;
+          PRAGMA synchronous=NORMAL;
           CREATE TABLE policies (id INTEGER PRIMARY KEY, policy_json TEXT NOT NULL UNIQUE);
           CREATE TABLE drafts (id INTEGER PRIMARY KEY, bp_json TEXT NOT NULL UNIQUE);
           CREATE TABLE evaluations (
@@ -282,13 +317,11 @@ def train(args):
         def reference(table, column, value):
             known=identifiers[table]
             if value not in known:
-                # The names used here are fixed by the two callers below.
                 cursor=db.execute(f"INSERT INTO {table} ({column}) VALUES (?)",(value,))
                 known[value]=cursor.lastrowid
             return known[value]
 
-        def record(stage, attempt, label, seed, map_id, side, style, profile):
-            outcome=training_game(profile,seed,map_id,side,style)
+        def save_outcome(stage, attempt, label, seed, map_id, side, style, profile, outcome):
             rival=e.other(side)
             policy_id=reference("policies","policy_json",encode(profile))
             draft_id=reference("drafts","bp_json",encode(outcome["draft"]))
@@ -300,45 +333,66 @@ def train(args):
                  outcome["score"][side],outcome["score"][rival],outcome["winner"],outcome["first"],
                  outcome["reason"],outcome["rounds"],outcome["kills"][side],outcome["kills"][rival],
                  policy_id,draft_id))
-            db.commit()
-            return outcome
 
-        while time.monotonic()<budget_end-reserve:
-            iteration+=1
-            candidate=p.mutate(current,rng)
-            incumbent_score=trial_score=complete=0
-            for seed,map_id,side,style in schedule(args.seed,"training",3,(iteration-1)*3,getattr(args,"mode",None)):
-                if time.monotonic()>=budget_end-reserve:
-                    break
-                incumbent=record("train",iteration,"incumbent",seed,map_id,side,style,current)
-                if time.monotonic()>=budget_end-reserve:
-                    break
-                trial=record("train",iteration,"trial",seed,map_id,side,style,candidate)
-                incumbent_score+=grade(incumbent,side)
-                trial_score+=grade(trial,side)
-                complete+=1
-            if complete==6 and trial_score>incumbent_score:
-                current=candidate
-                accepted+=1
-                write_json(champion_file,current)
-            if time.monotonic()>=budget_end-reserve:
-                break
-            if iteration%20==0:
-                print(f"已评估 {iteration} 轮候选，采纳 {accepted} 次",file=sys.stderr,flush=True)
-        validation=[]
-        comparisons=[]
-        for seed,map_id,side,style in schedule(args.seed,"holdout",3,mode=getattr(args,"mode",None)):
-            if time.monotonic()>=budget_end:
-                break
-            outcome=record("holdout",iteration,"final",seed,map_id,side,style,current)
-            validation.append({"side":side,"winner":outcome["winner"],"map":map_id,"score":outcome["score"]})
+        pool=ProcessPoolExecutor(max_workers=workers,initializer=_init_worker,initargs=(e.__name__,p.__name__)) if workers>1 else None
+        try:
+            def run_batch(tasks):
+                if pool is None:
+                    return [training_game(*t) for t in tasks]
+                chunk=max(1,len(tasks)//(workers*2))
+                return list(pool.map(_run_eval_task,tasks,chunksize=chunk))
+
+            while time.monotonic()<budget_end-reserve and (target_games is None or total_train_games<target_games):
+                iteration+=1
+                candidates=[p.mutate(current,rng) for _ in range(n_candidates)]
+                slots=list(schedule(args.seed,"training",3,(iteration-1)*3,getattr(args,"mode",None)))
+                profiles=[("incumbent",current)]+[(f"trial-{i+1}",c) for i,c in enumerate(candidates)]
+                meta=[]
+                tasks=[]
+                for label,prof in profiles:
+                    for seed,map_id,side,style in slots:
+                        meta.append((label,prof,seed,map_id,side,style))
+                        tasks.append((prof,seed,map_id,side,style))
+                outcomes=run_batch(tasks)
+                scores={label:0 for label,_ in profiles}
+                for (label,prof,seed,map_id,side,style),outcome in zip(meta,outcomes):
+                    save_outcome("train",iteration,label,seed,map_id,side,style,prof,outcome)
+                    scores[label]+=grade(outcome,side)
+                db.commit()
+                total_train_games+=len(outcomes)
+                best_idx,best_label=max(enumerate(f"trial-{i+1}" for i in range(n_candidates)),key=lambda pair:scores[pair[1]])
+                if scores[best_label]>scores["incumbent"]:
+                    current=candidates[best_idx]
+                    accepted+=1
+                    write_json(champion_file,current)
+                if iteration%10==0:
+                    rate=total_train_games/max(.01,time.monotonic()-start)
+                    print(f"已评估 {iteration} 轮（{total_train_games} 局，{rate:.1f} 局/秒），采纳 {accepted} 次",file=sys.stderr,flush=True)
+
+            validation=[]
+            comparisons=[]
+            holdout_slots=list(schedule(args.seed,"holdout",3,mode=getattr(args,"mode",None)))
             if time.monotonic()<budget_end:
-                control=record("holdout-baseline",iteration,"balanced",seed,map_id,side,style,p.baseline())
-                comparisons.append((outcome["winner"]==side,control["winner"]==side))
+                base_prof=p.baseline()
+                h_tasks=[(current,s,m,side,st) for s,m,side,st in holdout_slots]+[(base_prof,s,m,side,st) for s,m,side,st in holdout_slots]
+                h_outcomes=run_batch(h_tasks)
+                n_h=len(holdout_slots)
+                for (seed,map_id,side,style),outcome,control in zip(holdout_slots,h_outcomes[:n_h],h_outcomes[n_h:]):
+                    save_outcome("holdout",iteration,"final",seed,map_id,side,style,current,outcome)
+                    save_outcome("holdout-baseline",iteration,"balanced",seed,map_id,side,style,base_prof,control)
+                    validation.append({"side":side,"winner":outcome["winner"],"map":map_id,"score":outcome["score"]})
+                    comparisons.append((outcome["winner"]==side,control["winner"]==side))
+                db.commit()
+        finally:
+            if pool is not None:
+                pool.shutdown(wait=True)
         count=db.execute("SELECT count(*) FROM evaluations WHERE stage='train'").fetchone()[0]
+    elapsed=round(time.monotonic()-start,2)
     report={
-        "protocol":getattr(e,"PROTOCOL",1),"seed":args.seed,"seconds_requested":args.seconds,
-        "seconds_elapsed":round(time.monotonic()-start,2),"training_games":count,
+        "protocol":getattr(e,"PROTOCOL",1),"seed":args.seed,"workers":workers,
+        "seconds_requested":seconds_budget,"games_requested":target_games,
+        "seconds_elapsed":elapsed,"training_games":count,
+        "games_per_second":round(count/max(.01,elapsed),2),
         "attempts_started":iteration,"accepted":accepted,
         "holdout_wins":sum(row["winner"]==row["side"] for row in validation),
         "holdout_games":len(validation),"holdout":validation,
@@ -513,7 +567,9 @@ def arguments():
     replay.add_argument("--db",required=True)
     replay.add_argument("--out",required=True)
     trainer=command("train",train)
-    trainer.add_argument("--seconds",type=positive,default=3600)
+    trainer.add_argument("--seconds",type=positive,default=None,help="训练时长上限（秒），未设 --games 时默认 3600")
+    trainer.add_argument("--games",type=positive,default=None,help="目标训练局数（例如 --games 100000）")
+    trainer.add_argument("--workers",type=positive,default=os.cpu_count() or 1,help="并行进程数，默认自动拉满全部 CPU 核心")
     trainer.add_argument("--seed",type=int,default=17)
     trainer.add_argument("--out",required=True)
     trainer.add_argument("--initial")
@@ -521,6 +577,7 @@ def arguments():
     benchmark=command("bench",bench)
     benchmark.add_argument("--seed",type=int,required=True)
     benchmark.add_argument("--pairs",type=positive,default=3)
+    benchmark.add_argument("--workers",type=positive,default=os.cpu_count() or 1,help="并行进程数")
     benchmark.add_argument("--policy")
     benchmark.add_argument("--out")
     training_mode(benchmark)
