@@ -220,6 +220,55 @@ class AuthenticMechanicsTests(unittest.TestCase):
         step(mk, {"A0": {"gadget": True}})
         self.assertGreater(mk["units"]["A1"]["hp"], hp_before)
 
+    def test_squeak_sirius_ziggy_thunderfrogs_dynamike_authentic(self):
+        # 1. Squeak: sticky blomb deals 0 immediate damage, detonates after 6 ticks for 1x (not 2x!)
+        ms = battle("squeak", enemy_pos=(13, 10))
+        e = ms["units"]["B0"]
+        hp0 = e["hp"]
+        step(ms, {"A0": {"fire": True, "aim_at": [13, 10]}})
+        # Bullet hits enemy on tick 1 or 2 -> still 0 damage while sticky fuse counts down
+        self.assertEqual(e["hp"], hp0, "Squeak sticky bomb should NOT deal immediate hit damage")
+        step(ms)
+        self.assertEqual(e["hp"], hp0, "Squeak sticky bomb should NOT instant-detonate on next tick")
+        for _ in range(7):
+            step(ms)
+        dmg = hp0 - e["hp"]
+        base_dmg = engine.roster_stats("squeak")[3]
+        self.assertGreater(dmg, 0)
+        self.assertLessEqual(dmg, round(base_dmg * 1.2), f"Squeak dealt double damage: {dmg} vs {base_dmg}")
+
+        # 2. Sirius: auto-charges Super, but casting Super with 0 collected shadows spawns 0 shadows
+        msr = battle("sirius", enemy_pos=(25, 10))
+        u_sr = msr["units"]["A0"]
+        u_sr["super"] = 100
+        u_sr["sirius_shadows"] = 0
+        step(msr, {"A0": {"super": True, "aim_at": [15, 10]}})
+        self.assertEqual(len(msr.get("summons", [])), 0, "Sirius should NOT spawn shadows without collecting them")
+        u_sr["sirius_shadows"] = 2
+        u_sr["super"] = 100
+        step(msr, {"A0": {"super": True, "aim_at": [15, 10]}})
+        self.assertEqual(len(msr.get("summons", [])), 2, "Sirius should spawn exact collected shadows")
+
+        # 3. Ziggy: delayed ground lightning (0 immediate damage, dodgeable!)
+        mz = battle("ziggy", enemy_pos=(14, 10))
+        ez = mz["units"]["B0"]
+        zhp0 = ez["hp"]
+        step(mz, {"A0": {"fire": True, "aim_at": [14, 10]}})
+        self.assertEqual(ez["hp"], zhp0, "Ziggy lightning should NOT deal instant damage")
+        for _ in range(7):
+            step(mz)
+        self.assertLess(ez["hp"], zhp0, "Ziggy lightning should strike after delay if enemy stays")
+
+        # 4. Dynamike: 2 sticks fuse delay (0 immediate damage on landing, detonates after 5 ticks)
+        md = battle("dynamike", enemy_pos=(13, 10))
+        ed = md["units"]["B0"]
+        dhp0 = ed["hp"]
+        step(md, {"A0": {"fire": True, "aim_at": [13, 10]}})
+        self.assertEqual(ed["hp"], dhp0, "Dynamike sticks should NOT instant-explode")
+        for _ in range(8):
+            step(md)
+        self.assertLess(ed["hp"], dhp0, "Dynamike sticks should detonate after fuse delay")
+
 
 if __name__ == "__main__":
     unittest.main()

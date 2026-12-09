@@ -27,7 +27,7 @@ KNOCKOUT_ROUND_LIMIT, KNOCKOUT_GAS_START, KNOCKOUT_WIN_ROUNDS = 300, 120, 2
 BALL_GOAL, BALL_LIMIT, BALL_OVERTIME = 2, 750, 600
 DEFAULT_TOURNAMENT_MODE = "gemGrab"
 RADIUS = .45
-AUTO_CHARGE_PER_SECOND = {"edgar": 100/30, "darryl": 100/30, "kit": 5, "sirius": 75, "jaeyong": 15, "chuck": 20}
+AUTO_CHARGE_PER_SECOND = {"edgar": 100/30, "darryl": 100/30, "kit": 5, "sirius": 10, "jaeyong": 15, "chuck": 20}
 RUSH_SPEED = 10.0
 CONTACT_GAP = .005
 STEALTH_HEROES = {"leon", "sy", "alli"}
@@ -1927,6 +1927,64 @@ def combat_tick(state,actions):
     next_zones=[]
     for z in state.get("zones",[]):
         zk,zr,zpos,zside,zdps=z["kind"],z["r"],z["pos"],z["side"],z["dps"]
+        if zk=="delayed_blast":
+            att=z.get("attach")
+            if att and att in alive:
+                z["pos"]=alive[att]["pos"][:]
+                zpos=z["pos"]
+            if tick>=z["until"]:
+                targets=[eid for eid,enemy in alive.items() if eid[0]!=zside and not in_realm(enemy,tick) and not is_untargetable(enemy,tick) and distance(enemy["pos"],zpos)<=zr]
+                mult=1.0+0.15*max(0,len(targets)-1) if z.get("chain_react") else 1.0
+                dmg_out=round(zdps*mult)
+                for eid in targets:
+                    hits[eid]=hits.get(eid,0)+dmg_out
+                    if z.get("stun",0)>0:
+                        alive[eid]["stun_until"]=max(alive[eid].get("stun_until",0),tick+z["stun"])
+                        alive[eid]["pending_shot"]=None
+                    if z.get("slow",0)>0:
+                        alive[eid]["slow_until"]=max(alive[eid].get("slow_until",0),tick+z["slow"])
+                if state["mode"]=="heist":
+                    esafe=state["heist_state"]["safes"][other(zside)]
+                    if distance(esafe["pos"],zpos)<=zr+0.85:
+                        damage_safe(state,other(zside),dmg_out,tick)
+                z_owner=alive.get(z.get("owner"))
+                if z_owner:
+                    if targets and z.get("cg",0)>0:
+                        add_charge(z_owner,z["cg"],state,z.get("owner"),tick)
+                    if z.get("ziggy_sp1"):
+                        z_owner["ziggini_bonus"]=min(5,z_owner.get("ziggini_bonus",0)+1) if targets else 0
+            else:
+                next_zones.append(z)
+            continue
+        if zk=="delayed_triangle":
+            if tick>=z["until"]:
+                pts=z.get("verts",())
+                if len(pts)==3:
+                    p0,p1,p2=pts
+                    def _pt_seg_d(p,a,b):
+                        abx,aby=b[0]-a[0],b[1]-a[1]
+                        l2=abx*abx+aby*aby
+                        t=0.0 if l2<=1e-9 else max(0.0,min(1.0,((p[0]-a[0])*abx+(p[1]-a[1])*aby)/l2))
+                        return math.hypot(p[0]-(a[0]+t*abx),p[1]-(a[1]+t*aby))
+                    def _in_tri(p):
+                        def _sign(a,b,c): return (a[0]-c[0])*(b[1]-c[1])-(b[0]-c[0])*(a[1]-c[1])
+                        d1,d2,d3=_sign(p,p0,p1),_sign(p,p1,p2),_sign(p,p2,p0)
+                        return not ((d1<0 or d2<0 or d3<0) and (d1>0 or d2>0 or d3>0))
+                    if z.get("heal_ally"):
+                        for oid,ally in alive.items():
+                            if oid[0]==zside and (_in_tri(ally["pos"]) or min(_pt_seg_d(ally["pos"],p0,p1),_pt_seg_d(ally["pos"],p1,p2),_pt_seg_d(ally["pos"],p2,p0))<=0.9):
+                                heal_from_ability(alive.get(z.get("owner")),ally,3000,tick)
+                    for eid,enemy in alive.items():
+                        if eid[0]!=zside and not in_realm(enemy,tick) and not is_untargetable(enemy,tick):
+                            ed=min(_pt_seg_d(enemy["pos"],p0,p1),_pt_seg_d(enemy["pos"],p1,p2),_pt_seg_d(enemy["pos"],p2,p0))
+                            if _in_tri(enemy["pos"]) or ed<=0.85:
+                                on_edge=ed<=0.95
+                                hits[eid]=hits.get(eid,0)+round(zdps*(1.35 if on_edge else 0.90))
+                                if z.get("slow_edge") and on_edge:
+                                    enemy["slow_until"]=max(enemy.get("slow_until",0),tick+10)
+            else:
+                next_zones.append(z)
+            continue
         if zk=="mine":
             stepped=[eid for eid,enemy in alive.items() if eid[0]!=zside and not in_realm(enemy,tick) and distance(enemy["pos"],zpos)<=zr]
             if stepped or tick>=z["until"]:
@@ -2478,11 +2536,19 @@ def combat_tick(state,actions):
                 sdmg=round(sdmg*(0.50 if hit_summon["kind"]=="ego" else 0.65))
             hit_summon["hp"]=max(0,hit_summon["hp"]-sdmg)
         elif hit_safe:
-            sdmg=2000 if (b.get("hero")=="colette" and not b.get("is_super")) else round(b["damage"])
-            dealt_safe=damage_safe(state, hit_safe, sdmg, tick)
-            owner=alive.get(b.get("owner"))
-            if owner and owner["hero"] != "jaeyong" and not b.get("is_super") and dealt_safe>0:
-                add_charge(owner, b.get("charge_gain", 18), state, b.get("owner"), tick)
+            if b.get("sticky"):
+                spos=state["heist_state"]["safes"][hit_safe]["pos"]
+                add_zone(state,spos,2.0,b["side"],"delayed_blast",tick+6,round(b["damage"]),b.get("owner"))
+                state["zones"][-1]["chain_react"]=bool(b.get("chain_react"))
+                state["zones"][-1]["cg"]=b.get("charge_gain",18) if not b.get("is_super") else 0
+                if b.get("residue"):
+                    add_zone(state,spos,2.6,b["side"],"residue",tick+30,0,b.get("owner"))
+            else:
+                sdmg=2000 if (b.get("hero")=="colette" and not b.get("is_super")) else round(b["damage"])
+                dealt_safe=damage_safe(state, hit_safe, sdmg, tick)
+                owner=alive.get(b.get("owner"))
+                if owner and owner["hero"] != "jaeyong" and not b.get("is_super") and dealt_safe>0:
+                    add_charge(owner, b.get("charge_gain", 18), state, b.get("owner"), tick)
         elif target:
             t_unit=alive[target]
             if b.get("hero")=="colette" and not b.get("is_super"):
@@ -2534,7 +2600,8 @@ def combat_tick(state,actions):
             if t_unit.get("shield_until",0)>tick:
                 dmg*=.55
             damage=round(dmg)+rt_pop+rey_pop
-            hits[target]=hits.get(target,0)+damage
+            if not b.get("sticky"):
+                hits[target]=hits.get(target,0)+damage
             if owner and "vision" in owner.get("gears",()):
                 t_unit["reveal_until"]=max(t_unit.get("reveal_until",0),tick+10)
             if b.get("hero")=="rt" and not b.get("is_super") and rt_pop==0:
@@ -2797,7 +2864,10 @@ def combat_tick(state,actions):
                 if scc=="gale":
                     t_unit["slow_until"]=max(t_unit.get("slow_until",0),tick+8)
             if b.get("sticky"):
-                add_zone(state,t_unit["pos"],2.0,b["side"],"mine",tick+6,round(damage*(1.15 if b.get("chain_react") else 1.0)),b.get("owner"))
+                add_zone(state,t_unit["pos"],2.0,b["side"],"delayed_blast",tick+6,round(damage),b.get("owner"))
+                state["zones"][-1]["attach"]=target
+                state["zones"][-1]["chain_react"]=bool(b.get("chain_react"))
+                state["zones"][-1]["slow"]=b.get("super_slow",0)
                 if b.get("residue"):
                     add_zone(state,t_unit["pos"],2.6,b["side"],"residue",tick+30,0,b.get("owner"))
             if b.get("spawn_zone"):
@@ -2867,7 +2937,10 @@ def combat_tick(state,actions):
             if b.get("otis_dormant"):
                 add_zone(state,land_pos,1.6,b["side"],"mine",tick+60,1200,b.get("owner"))
             if b.get("sticky"):
-                add_zone(state,land_pos,2.0,b["side"],"mine",tick+6,round(b["damage"]*(1.15 if b.get("chain_react") else 1.0)),b.get("owner"))
+                add_zone(state,land_pos,2.0,b["side"],"delayed_blast",tick+6,round(b["damage"]),b.get("owner"))
+                state["zones"][-1]["chain_react"]=bool(b.get("chain_react"))
+                state["zones"][-1]["slow"]=b.get("super_slow",0)
+                state["zones"][-1]["cg"]=b.get("charge_gain",18) if not b.get("is_super") else 0
                 if b.get("residue"):
                     add_zone(state,land_pos,2.6,b["side"],"residue",tick+30,0,b.get("owner"))
             if b.get("gene_split",0)>0:
@@ -2899,7 +2972,11 @@ def combat_tick(state,actions):
                                       "owner":b.get("owner"),"hero":"spike","over_wall":False,"pierce":False,"bounces":0,
                                       "hit":[],"is_super":False,"hyper":False})
             if b.get("double_blast"):
-                add_zone(state,land_pos,1.8,b["side"],"mine",tick+3,round(b["damage"]),b.get("owner"))
+                add_zone(state,land_pos,1.8,b["side"],"delayed_blast",tick+3,round(b["damage"]),b.get("owner"))
+            if b.get("fuse_delay",0)>0:
+                add_zone(state,land_pos,b.get("fuse_r",1.5),b["side"],"delayed_blast",tick+b["fuse_delay"],round(b["damage"]),b.get("owner"))
+                state["zones"][-1]["stun"]=b.get("gadget_stun",0)
+                state["zones"][-1]["cg"]=b.get("charge_gain",14) if not b.get("is_super") else 0
             if b.get("spawn_porter"):
                 state.setdefault("summons",[]).append({"kind":"porter","side":b["side"],"owner":b.get("owner"),"pos":hm.clamp_pos(_SIM,land_pos),"hp":2400,"max_hp":2400,"speed":2.3,"range":4.5,"dmg":600,"cd":5,"next_atk":tick+2,"over_wall":False})
             if b.get("spawn_zone"):

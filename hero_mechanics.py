@@ -748,10 +748,10 @@ def tick_hero_states(sim, state, alive, hits, bullets, tick):
             u["sleep_heal_at"] = 0
             u["hp"] = unit_max_hp(sim, u)
 
-        # Ziggy Electric Shuffle gadget periodic strikes
+        # Ziggy Electric Shuffle gadget periodic strikes (within 8.5 tile attack range)
         if hero == "ziggy" and u.get("shuffle_until", 0) > tick and tick % 5 == 0:
             enemies = [(sim.distance(u["pos"], e["pos"]), eid, e) for eid, e in alive.items()
-                       if eid[0] != side and sim.is_detected(state, eid, side)]
+                       if eid[0] != side and sim.is_detected(state, eid, side) and sim.distance(u["pos"], e["pos"]) <= 8.5]
             if enemies:
                 _, eid, _ = min(enemies)
                 hits[eid] = hits.get(eid, 0) + 1400
@@ -785,13 +785,13 @@ def tick_hero_states(sim, state, alive, hits, bullets, tick):
             # Kit Cardboard Box stationary super charge +100%
             if hero == "kit" and u.get("cardboard_until", 0) > tick and not any(abs(v) > 0.01 for v in u.get("vel", (0, 0))):
                 sim.add_charge(u, 5.0)
-            # Glowy active tether beams (ally heal + enemy dmg)
+            # Glowy active tether beams (ally heal + enemy dmg, expires after 3s unless refreshed)
             if hero == "glowy":
                 t_e = u.get("tether_enemy")
                 t_a = u.get("tether_ally")
                 amp = 2.0 if u.get("lumens_until", 0) > tick else 1.0
                 both = False
-                if t_e and t_e in alive and sim.distance(u["pos"], alive[t_e]["pos"]) <= 7.5 and sim.line_of_fire(state, u["pos"], alive[t_e]["pos"]):
+                if t_e and tick < u.get("tether_enemy_until", 0) and t_e in alive and sim.distance(u["pos"], alive[t_e]["pos"]) <= 7.5 and sim.line_of_fire(state, u["pos"], alive[t_e]["pos"]):
                     edmg = round(1000 * amp)
                     hits[t_e] = hits.get(t_e, 0) + edmg
                     if sidx == 1:  # Parasitism
@@ -799,7 +799,7 @@ def tick_hero_states(sim, state, alive, hits, bullets, tick):
                     both = True
                 else:
                     u["tether_enemy"] = None
-                if t_a and t_a in alive and sim.distance(u["pos"], alive[t_a]["pos"]) <= 7.5 and sim.line_of_fire(state, u["pos"], alive[t_a]["pos"]):
+                if t_a and tick < u.get("tether_ally_until", 0) and t_a in alive and sim.distance(u["pos"], alive[t_a]["pos"]) <= 7.5 and sim.line_of_fire(state, u["pos"], alive[t_a]["pos"]):
                     apply_heal(sim, u, alive[t_a], round(900 * amp), tick)
                     if both and sidx == 0:  # Biotic Ecosystem
                         alive[t_e]["biotic_debuff_until"] = tick + 6
@@ -2406,14 +2406,14 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
         mk_b(damage, left=7.0, cg=16, extra={"mrp_bounce": True, "mrp_hwc": hwc})
         return True
 
-    # --- Dynamike: 2 sticks of dynamite (Satchel Charge stuns 1.5s) ---
+    # --- Dynamike: 2 sticks of dynamite with 1.0s fuse delay (Satchel Charge stuns 1.5s) ---
     if hero == "dynamike":
         st = 8 if u.pop("dyna_satchel", False) else 0
         fdist = min(reach, d)
         for off in (-0.10, 0.10):
             ang = base_ang + off
-            mk_b(damage * 0.55, vec=[math.cos(ang), math.sin(ang)], left=fdist, over_wall=True, aoe_r=1.5, cg=14,
-                 extra={"gadget_stun": st})
+            mk_b(damage * 0.50, vec=[math.cos(ang), math.sin(ang)], left=fdist, over_wall=True, aoe_r=0.0, cg=14,
+                 extra={"fuse_delay": 5, "fuse_r": 1.5, "gadget_stun": st})
         return True
 
     # --- Larry & Lawrie: ticket exploding twice ---
@@ -2689,7 +2689,7 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
             u["morning_stars"] = []
         return True
 
-    # --- Thunder Frogs: 2 frog landings -> 3rd completes electric triangle ---
+    # --- Thunder Frogs: 2 frog landings -> 3rd triggers delayed electric triangle (true triangle geometry) ---
     if hero == "thunderfrogs":
         frogs = u.setdefault("frogs", [])
         pt = clamp_pos(sim, sim.advance(u["pos"], aim, min(reach, d)))
@@ -2698,17 +2698,10 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
         if len(frogs) >= 3:
             cx = sum(p[0] for p in frogs) / 3.0
             cy = sum(p[1] for p in frogs) / 3.0
-            rad = max(2.2, max(sim.distance((cx, cy), p) for p in frogs))
-            if u.pop("next_triangle_heal", False):
-                for oid, ally in alive.items():
-                    if oid[0] == side and sim.distance((cx, cy), ally["pos"]) <= rad:
-                        apply_heal(sim, u, ally, 3000, tick)
-            for eid, e in alive.items():
-                if eid[0] != side and sim.distance((cx, cy), e["pos"]) <= rad:
-                    edge = sim.distance((cx, cy), e["pos"]) >= rad * 0.55
-                    hits[eid] = hits.get(eid, 0) + round(damage * (1.35 if edge else 0.90))
-                    if sidx == 1 and edge:  # Swamp Stomps
-                        e["slow_until"] = max(e.get("slow_until", 0), tick + 10)
+            sim.add_zone(state, [round(cx, 2), round(cy, 2)], 1.5, side, "delayed_triangle", tick + 3, round(damage), uid)
+            state["zones"][-1]["verts"] = [p[:] for p in frogs[:3]]
+            state["zones"][-1]["heal_ally"] = bool(u.pop("next_triangle_heal", False))
+            state["zones"][-1]["slow_edge"] = (sidx == 1)
             u["frogs"] = []
         return True
 
@@ -2811,10 +2804,12 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
                     best_a = (sc, oid)
         if best_e and (best_a is None or best_e[0] <= best_a[0]):
             u["tether_enemy"] = best_e[1]
+            u["tether_enemy_until"] = tick + 15
             hits[best_e[1]] = hits.get(best_e[1], 0) + round(damage * 0.5)
             sim.add_charge(u, 15)
         elif best_a:
             u["tether_ally"] = best_a[1]
+            u["tether_ally_until"] = tick + 15
             apply_heal(sim, u, alive[best_a[1]], 900, tick)
         else:
             mk_b(damage, cg=18)
@@ -2977,23 +2972,15 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
         mk_b(damage, pierce=True, cg=20)
         return True
 
-    # --- Ziggy: delayed ground lightning (no mid-air collision) + Now You See Me teleport ---
+    # --- Ziggy: delayed ground lightning (0.8s telegraph, dodgeable!) + Now You See Me teleport ---
     if hero == "ziggy":
         tp = u.pop("ziggy_tp", False)
         pt = clamp_pos(sim, sim.advance(u["pos"], aim, min(reach, d)))
         if tp and sim.wall_entry(state, pt, pt, sim.RADIUS, walk=True) > 1:
             u["pos"] = pt
-        hit_any = False
-        for eid, e in alive.items():
-            if eid[0] != side and sim.distance(pt, e["pos"]) <= 1.8:
-                hits[eid] = hits.get(eid, 0) + round(damage)
-                hit_any = True
-        if hit_any:
-            sim.add_charge(u, 22)
-            if sidx == 1:  # The Great Ziggini
-                u["ziggini_bonus"] = min(5, u.get("ziggini_bonus", 0) + 1)
-        else:
-            u["ziggini_bonus"] = 0
+        sim.add_zone(state, pt, 1.8, side, "delayed_blast", tick + 2, round(damage), uid)
+        state["zones"][-1]["cg"] = 22
+        state["zones"][-1]["ziggy_sp1"] = (sidx == 1)
         return True
 
     # --- Ollie: All Eyez on Me hypnotize ---
@@ -4353,7 +4340,8 @@ def execute_super(sim, state, uid, u, aim, alive, hits, bullets, tick):
                 "hyper": is_hc, "fire_zone": True,
             })
         elif hero == "sirius":
-            cnt = max(1, min(3, u.get("sirius_shadows", 1)))
+            # Authentic Sirius: auto-charges Super, but MUST collect shadows via basic attacks to spawn any!
+            cnt = min(3, u.get("sirius_shadows", 0))
             u["sirius_shadows"] = 0
             for si in range(cnt):
                 state.setdefault("summons", []).append({
