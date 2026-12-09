@@ -1384,8 +1384,9 @@ def execute_gadget(sim, state, uid, u, aim, alive, hits, bullets, tick):
         else:  # Cheeseburger: heals self & attached ally 30%
             apply_heal(sim, u, u, round(max_hp * 0.30), tick)
             att = u.get("kit_attached")
-            if att and att in alive:
-                apply_heal(sim, u, alive[att], round(unit_max_hp(sim, alive[att]) * 0.30), tick)
+            att_id = att.get("host") if isinstance(att, dict) else att
+            if att_id and att_id in alive:
+                apply_heal(sim, u, alive[att_id], round(unit_max_hp(sim, alive[att_id]) * 0.30), tick)
         return
 
     if hero == "kenji":
@@ -2874,8 +2875,10 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
 
     # --- Kit: attached yarn balls (7.33 or 10.0 HC) vs melee claw ---
     if hero == "kit":
-        if u.get("kit_attached") and u["kit_attached"] in alive:
-            r = 10.0 if u.get("kit_hc_yarn") else 7.33
+        att = u.get("kit_attached")
+        att_id = att.get("host") if isinstance(att, dict) else att
+        if att_id and att_id in alive:
+            r = 10.0 if (u.get("kit_hc_yarn") or (isinstance(att, dict) and att.get("is_hc"))) else 7.33
             mk_b(3200 * scale, left=min(r, d), over_wall=True, aoe_r=1.8, cg=0)
             return True
         return False
@@ -3551,7 +3554,7 @@ def execute_super(sim, state, uid, u, aim, alive, hits, bullets, tick):
                   if eid[0] != side and sim.distance(u["pos"], e["pos"]) <= 6.5]
         if near_a and (not near_e or near_a[0][0] < near_e[0][0]):
             _, oid, a = min(near_a)
-            u["kit_attached"] = oid
+            u["kit_attached"] = {"host": oid, "until": tick + 30, "is_hc": is_hc}
             u["kit_hc_yarn"] = is_hc
             u["pos"] = a["pos"][:]
             apply_heal(sim, u, a, 2000 if is_hc else 1200, tick)

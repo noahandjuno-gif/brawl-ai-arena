@@ -194,6 +194,32 @@ class AuthenticMechanicsTests(unittest.TestCase):
         )
         self.assertEqual(res["phase"], "finished")
 
+    def test_homing_equidistant_and_kit_attached_gadget(self):
+        # Regression 1: Homing projectile with two equidistant enemies must not compare dicts
+        m = battle("piper", enemy_pos=(15, 8))
+        m["units"]["B1"] = engine.init_unit("B1", "colt", m["mode"], m)
+        m["units"]["B1"]["pos"] = [15.0, 12.0]
+        m["bullets"].append({
+            "pos": [10.0, 10.0], "origin": [10.0, 10.0], "vec": [1.0, 0.0],
+            "left": 8.0, "reach": 8.0, "speed": 10.0, "damage": 1000,
+            "side": "A", "owner": "A0", "hero": "piper", "homing": True,
+            "over_wall": False, "pierce": False, "bounces": 0, "hit": [],
+        })
+        step(m)
+        # Regression 2: Kit Cheeseburger gadget while attached (dict kit_attached) must heal host without TypeError
+        mk = battle("kit", enemy_pos=(25, 10))
+        mk["units"]["A1"] = engine.init_unit("A1", "frank", mk["mode"], mk)
+        mk["units"]["A1"]["pos"] = [12.0, 10.0]
+        mk["units"]["A1"]["hp"] -= 3000
+        kit = mk["units"]["A0"]
+        kit["gadget_idx"] = 1
+        kit["super"] = 100
+        step(mk, {"A0": {"super": True, "aim_at": [12, 10]}})
+        self.assertIsInstance(kit.get("kit_attached"), dict)
+        hp_before = mk["units"]["A1"]["hp"]
+        step(mk, {"A0": {"gadget": True}})
+        self.assertGreater(mk["units"]["A1"]["hp"], hp_before)
+
 
 if __name__ == "__main__":
     unittest.main()

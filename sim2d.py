@@ -2366,9 +2366,9 @@ def combat_tick(state,actions):
                 b["over_wall"]=True
         # Homing guidance (Piper Homemade Recipe, Meeple, Gene Vengeful Spirits, Hank/Belle HC)
         if b.get("homing"):
-            hcands=[(distance(b["pos"],e["pos"]),e) for eid,e in alive.items() if eid[0]!=b["side"] and is_detected(state,eid,b["side"])]
+            hcands=[(distance(b["pos"],e["pos"]),eid,e) for eid,e in alive.items() if eid[0]!=b["side"] and is_detected(state,eid,b["side"])]
             if hcands:
-                _,te=min(hcands)
+                _,_,te=min(hcands,key=lambda item:(item[0],item[1]))
                 hd=max(0.03,distance(b["pos"],te["pos"]))
                 tvec=[(te["pos"][i]-b["pos"][i])/hd for i in range(2)]
                 nv=[b["vec"][i]*0.72+tvec[i]*0.28 for i in range(2)]
