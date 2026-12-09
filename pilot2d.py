@@ -98,6 +98,12 @@ def load(path):
     result = baseline()
     if path is None:
         return result
+    if str(path) in ("builtin", "builtin_team"):
+        builtin_py = Path(__file__).with_name("builtin_team") / "team.py"
+        if builtin_py.is_file():
+            path = str(builtin_py)
+        else:
+            return result
     p_obj = Path(path)
     if p_obj.suffix == ".py":
         resolved = str(p_obj.resolve())

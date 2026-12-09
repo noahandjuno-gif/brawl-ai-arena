@@ -10,3 +10,10 @@ __pycache__/
 2D正式赛/
 正式赛/
 试玩回放_*.json
+builtin_team/*
+!builtin_team/team.py
+!builtin_team/coach.py
+!builtin_team/tactics.py
+!builtin_team/navigation.py
+!builtin_team/weights.json
+!builtin_team/summary.md

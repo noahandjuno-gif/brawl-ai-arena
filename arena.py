@@ -176,7 +176,7 @@ def team_label(spec, profile=None):
     if isinstance(profile, dict) and profile.get("name"):
         return str(profile["name"])
     s = str(spec)
-    style_names = {"balanced": "均衡基线", "pressure": "压制基线", "control": "控场基线"}
+    style_names = {"balanced": "均衡基线", "pressure": "压制基线", "control": "控场基线", "builtin": "内置战队", "builtin_team": "内置战队"}
     if s in style_names:
         return style_names[s]
     path = Path(s)
@@ -770,7 +770,7 @@ def arguments():
 
     if hasattr(p,"recommend_bp"):
         bp_parser=command("bp",bp_cmd)
-        bp_parser.add_argument("--policy",help="训好的教练 policy.json，省略则用基线")
+        bp_parser.add_argument("--policy",default="builtin",help="策略 policy.json / team.py，默认使用内置战队（builtin）")
         bp_parser.add_argument("--map",choices=e.MAPS,default=getattr(e,"DEFAULT_MAP","hard-rock-mine"))
         bp_parser.add_argument("--bans",default="",help="已禁英雄（逗号分隔，支持中文名或英文 ID）")
         bp_parser.add_argument("--ours",default="",help="己方已选英雄（逗号分隔）")
