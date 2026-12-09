@@ -312,6 +312,18 @@ function draw(time){
  ctx.fillStyle=realBg?'#526e5714':useBg?'#526e5778':'#526e57';for(const rect of coverList)ctx.fillRect(...rect);
  ctx.fillStyle=realBg?'#377c921c':useBg?'#377c9288':'#377c92';for(const rect of game.geometry.water||[])ctx.fillRect(...rect);
  ctx.fillStyle=realBg?'#ffffff1a':useBg?'#9caca499':'#9caca4';for(const rect of wallList)ctx.fillRect(...rect);
+ // Indestructible iron walls (F tiles)
+ const ironList=frame.indestructible_walls||game.geometry.indestructible_walls||[];
+ for(const rect of ironList){
+   ctx.fillStyle=realBg?'#33415555':'#475569';ctx.fillRect(...rect);
+   ctx.strokeStyle='#cbd5e1';ctx.lineWidth=.07;ctx.strokeRect(...rect);
+ }
+ // Temporary walls (Sprout hedge / Meeple wall)
+ for(const tw of frame.temp_walls||[]){
+   if(!tw.rect)continue;
+   ctx.fillStyle='#22c55e66';ctx.fillRect(...tw.rect);
+   ctx.strokeStyle='#86efac';ctx.lineWidth=.08;ctx.setLineDash([.15,.1]);ctx.strokeRect(...tw.rect);ctx.setLineDash([]);
+ }
  if(frame.knockout?.gas>0){
    const g=frame.knockout.gas;
    ctx.fillStyle='#3ea84d55';
@@ -357,22 +369,61 @@ function draw(time){
      if(count>1){ctx.font='bold .42px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(String(count),gx,gy-.36);}
    }
  }
- // Render Ground Zones (Barley fire, Spike/Lou slow zone, Berry ice cream, Pam heal, 8-Bit buff, Sandy storm)
+ // Render Ground Zones (all classic & v4.6 zones)
  const zonePalette={
    damage:['#ff5e1a38','#ff7b3a'],
+   amber_oil:['#b4530940','#f59e0b'],
    slow_damage:['#38bdf838','#38bdf8'],
+   emz_spray:['#a21caf38','#e879f9'],
+   angelo_swamp:['#15803d40','#4ade80'],
    heal_damage:['#e879f938','#e879f9'],
    heal:['#4ade8038','#4ade80'],
    damage_buff:['#a855f738','#c084fc'],
    stealth:['#facc1528','#fde047'],
    root:['#f43f5e38','#fb7185'],
+   reveal_root:['#f43f5e38','#fda4af'],
    mine:['#ef444455','#fca5a5'],
+   bo_mine:['#ef444444','#fb923c'],
+   belle_trap:['#f43f5e44','#f472b6'],
+   time_warp:['#06b6d438','#22d3ee'],
+   meeple_zone:['#8b5cf638','#a78bfa'],
+   wind_wall:['#38bdf838','#bae6fd'],
+   twister:['#94a3b840','#e2e8f0'],
+   speed:['#22d3ee30','#67e8f9'],
+   jaeyong_speed:['#22d3ee30','#67e8f9'],
+   watchtower:['#eab30828','#fde047'],
+   damian_ring:['#f9731638','#fb923c'],
+   piggy_bank:['#fbbf2438','#fde68a'],
+   ants:['#a1620738','#facc15'],
+   chain_react:['#ec489938','#f472b6'],
  };
  for(const z of frame.zones||[]){
    const [fill,stroke]=zonePalette[z.kind]||['#ffffff24','#ffffff88'];
    circle(z.pos[0],z.pos[1],z.r,fill);
    ctx.beginPath();ctx.arc(z.pos[0],z.pos[1],z.r,0,Math.PI*2);
    ctx.strokeStyle=stroke;ctx.lineWidth=.08;ctx.setLineDash([.22,.14]);ctx.stroke();ctx.setLineDash([]);
+ }
+ // Render Chuck railway posts
+ for(const [cid,posts] of Object.entries(frame.chuck_posts||{})){
+   if(!Array.isArray(posts)||!posts.length)continue;
+   const col=teams[cid[0]]||'#f59e0b';
+   if(posts.length>1){
+     ctx.beginPath();ctx.moveTo(posts[0][0],posts[0][1]);
+     for(let i=1;i<posts.length;i++)ctx.lineTo(posts[i][0],posts[i][1]);
+     ctx.strokeStyle=col+'aa';ctx.lineWidth=.10;ctx.setLineDash([.25,.18]);ctx.stroke();ctx.setLineDash([]);
+   }
+   for(const pt of posts){
+     circle(pt[0],pt[1],.32,'#f59e0b');ctx.strokeStyle='#fff';ctx.lineWidth=.07;ctx.stroke();
+   }
+ }
+ // Render ground pickups (Sam knuckles, Gus spirits, Cordelius shrooms, Pierce shells, Vince caterpillars, Ruffs drops)
+ const pickupIcons={knuckles:['拳','#f97316'],spirit:['灵','#38bdf8'],shroom:['菇','#a855f7'],shell:['壳','#eab308'],caterpillar:['虫','#4ade80'],ruffs_buff:['补','#f43f5e'],damian_mic:['麦','#ec4899']};
+ for(const pk of frame.pickups||[]){
+   const [px,py]=pk.pos;
+   const [lbl,col]=pickupIcons[pk.kind]||['拾','#f8fafc'];
+   circle(px,py,.32,col+'cc');
+   ctx.strokeStyle='#fff';ctx.lineWidth=.06;ctx.stroke();
+   ctx.fillStyle='#0f172a';ctx.font='bold .32px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lbl,px,py);
  }
  // Render Gray bidirectional portals
  for(const pt of frame.portals||[]){
@@ -390,7 +441,7 @@ function draw(time){
    const [sx,sy]=sm.pos, sc=teams[sm.side]||'#fff', sr=.44;
    circle(sx,sy,sr,sc+'cc');
    ctx.beginPath();ctx.arc(sx,sy,sr,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=.08;ctx.stroke();
-   const iconMap={bear:'熊',turret:'塔',mortar:'炮',tick_head:'头',porter:'企',hatchling:'蚤',shadow:'影',doll:'偶',ego:'身'};
+   const iconMap={bear:'熊',turret:'塔',mortar:'炮',tick_head:'头',porter:'企',mrp_base:'基',pam_turret:'奶',booster:'增',totem:'腾',vending:'机',life_plant:'花',lollipop:'糖',shield_gen:'盾',lawrie:'劳',lawrie_hc:'劳',rat:'鼠',spider:'蛛',snake:'蛇',tara_shadow:'影',tara_healer:'愈',eve_egg:'卵',clone:'分',sandbag:'袋',barrel:'桶',hatchling:'蚤',shadow:'影',doll:'偶',ego:'身'};
    const icon=iconMap[sm.kind]||'召';
    ctx.fillStyle='#102024';ctx.font='bold .40px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(icon,sx,sy);
    const pct=Math.max(0,Math.min(1,sm.hp/Math.max(1,sm.max_hp||sm.hp)));
@@ -411,8 +462,13 @@ function draw(time){
    const near=following?.hp>0&&Math.hypot(following.pos[0]-unit.pos[0],following.pos[1]-unit.pos[1])<1.5;
    const [x,y]=near?unit.pos.map((v,i)=>v+(following.pos[i]-v)*fraction):unit.pos;
    const hidden=Boolean(unit.hidden_for&&unit.hidden_for.length);
-   const r=.64, ava=getAvatar(unit.hero), teamColor=teams[id[0]];
+   const isAir=Boolean(unit.airborne&&unit.airborne.until>Math.round((frame.t||0)/0.2));
+   const r=isAir?.75:.64, ava=getAvatar(unit.hero), teamColor=teams[id[0]];
    ctx.save();
+   if(isAir){
+     circle(x,y+.45,.46,'#00000055');
+     ctx.translate(0,-.42);
+   }
    if(hidden)ctx.globalAlpha=.48;
    circle(x,y,r,'#162628');
    if(ava){

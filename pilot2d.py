@@ -729,12 +729,31 @@ def orders(state, side, weights):
             scout_pt = scout_bush_aim(state, pos, reach, hero, side, w["scout"])
             action = {"aim_at": scout_pt, "fire": True} if scout_pt else {"fire": False}
 
-        # 3. Gadget & Hypercharge activation (with Buffies)
+        # 1b. Opportunistically collect nearby friendly/own pickups (Sam knuckles, Gus spirit, Cordelius shroom, Pierce shell, etc.)
+        if evade is None and unit["hp"] > hp * .35:
+            want_pks = []
+            for pk in state.get("pickups", []):
+                pkind = pk.get("kind")
+                pside = pk.get("side")
+                powner = pk.get("owner")
+                if pkind == "knuckles" and powner != uid:
+                    continue
+                if pkind in ("shell", "caterpillar", "damian_mic") and powner != uid:
+                    continue
+                if pside is not None and pside != side:
+                    continue
+                pd = e.distance(pos, pk["pos"])
+                if pd <= 4.5:
+                    want_pks.append((pd, pk["pos"]))
+            if want_pks:
+                destination = min(want_pks)[1]
+
+        # 3. Gadget, Hypercharge & Melodie multi-dash Super activation
         tick = state["tick"]
         use_hyper = bool(unit.get("hyper", 0) >= 100 and unit.get("hyper_until", 0) <= tick and (opponents or action.get("fire")))
         use_gadget = False
         if tick >= unit.get("gadget_cd", 0):
-            gtype, _ = e.hero_gadget(hero)
+            gtype, _ = e.hero_gadget(hero, unit)
             near_enemy_d = min((e.distance(pos, t["pos"]) for _, t in enemy), default=99.0)
             if gtype in ("heal", "shield") and unit["hp"] < hp * .62:
                 use_gadget = True
@@ -742,13 +761,22 @@ def orders(state, side, weights):
                 use_gadget = True
             elif gtype == "dash" and (unit["hp"] < hp * .48 or (opponents and near_enemy_d <= 4.5)):
                 use_gadget = True
-            elif gtype in ("reload_boost", "tactical_boost", "boost") and unit["ammo"] <= 1 and (opponents or action.get("fire")):
+            elif gtype in ("reload_boost", "tactical_boost", "boost", "charge_boost") and unit["ammo"] <= 1 and (opponents or action.get("fire")):
                 use_gadget = True
             elif gtype == "wallbreak" and near_enemy_d <= 6.5 and action.get("fire"):
-                use_gadget = True
+                # Only use wallbreak gadget if there is actually a destructible wall nearby (ignore indestructible F-walls)
+                has_break_wall = any(e.distance(pos, [wx + ww / 2, wy + wh / 2]) <= 6.0 for wx, wy, ww, wh in state["geometry"].get("walls", []))
+                if has_break_wall:
+                    use_gadget = True
 
-        result[uid] = {"move_to": list(waypoint(state, pos, destination, hero)), **action,
-                       "gadget": use_gadget, "hyper": use_hyper}
+        extra_act = {"gadget": use_gadget, "hyper": use_hyper}
+        # Melodie 3-dash chain: actively trigger remaining dashes when chasing or carrying ball
+        if hero == "melodie" and unit.get("melodie_dashes", 0) > 0 and (opponents or (state["mode"] == "brawlBall" and ball_carrier == uid)):
+            extra_act["super"] = True
+            if "aim_at" not in action and "target" not in action:
+                action["aim_at"] = list(destination)
+
+        result[uid] = {"move_to": list(waypoint(state, pos, destination, hero)), **action, **extra_act}
     return result
 
 
@@ -772,21 +800,30 @@ def decision(state, side, profile):
 
 
 def default_coach_loadout(state, side):
-    """Built-in coach picks 2 Gears per unit based on map bush density and hero role."""
+    """Built-in coach picks Gears (including 16 hero-specific epic/mythic gears) and 33 Buffies."""
+    base_gears = {"damage", "shield", "speed", "health", "vision", "gadget_cd"}
     lanes = state["geometry"].get("lanes", [])
     bush_d = sum(l.get("grass", 0) for l in lanes) / max(1, len(lanes)) if lanes else 0.0
     out = {}
     for uid in e.unit_ids(side):
         u = state["units"][uid]
         h = u["hero"]
-        avail = set(e.ROSTER[h].get("available_gears", []))
+        avail = list(e.ROSTER[h].get("available_gears", []))
+        avail_set = set(avail)
+        specials = [g for g in avail if g not in base_gears]
         gears = list(e.ROSTER[h].get("default_gears", ["damage", "shield"]))
         if bush_d >= 0.14:
-            if e.ROSTER[h]["role"] in ("Tank", "Assassin") and "speed" in avail:
+            if e.ROSTER[h]["role"] in ("Tank", "Assassin") and "speed" in avail_set:
                 gears = ["speed", "damage"]
-            elif "vision" in avail:
+            elif "vision" in avail_set:
                 gears = ["vision", "damage"]
-        out[uid] = {"gears": gears[:2]}
+        # Prioritize hero-specific epic/mythic gear (e.g. thicc_head, pet_power, super_charge, reload)
+        if specials and specials[0] not in gears:
+            gears = [specials[0], gears[0] if gears[0] != specials[0] else "damage"]
+        cfg = {"gears": gears[:2]}
+        if e.hero_has_buffy(h):
+            cfg["buffie"] = "hyper" if state["mode"] in ("heist", "brawlBall") else "star"
+        out[uid] = cfg
     return out
 
 
