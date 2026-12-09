@@ -1475,7 +1475,7 @@ def _spawn_shot(state, uid, u, aim, alive, bullets, tick, hits=None, full_ammo_s
         scale=0.25+0.75*max(0.0,min(1.0,charge_frac))
         damage=round(damage*scale)
         if u["hero"]=="hank":
-            reach=round(1.8+2.7*max(0.0,min(1.0,charge_frac)),2)
+            reach=round(1.33+2.0*max(0.0,min(1.0,charge_frac)),2)
     # Bea supercharged bee sting (4400 dmg after landing a normal shot)
     bea_super_shot=False
     if u["hero"]=="bea" and u.get("bea_charged"):
@@ -1681,7 +1681,7 @@ def _spawn_shot(state, uid, u, aim, alive, bullets, tick, hits=None, full_ammo_s
     if h=="barley":
         aoe_r=1.6; spawn_zone=("damage",1.6,10,1100)
     elif h=="berry":
-        aoe_r=1.6; spawn_zone=("heal_damage",1.6,20,850)
+        aoe_r=1.6; spawn_zone=("heal_damage",1.6,15,660)
     elif h=="brock":
         aoe_r=1.2; spawn_zone=("damage",1.2,10,600)
     elif h in ("dynamike","grom","sprout","larrylawrie","juju","willow","ziggy"):
@@ -2507,7 +2507,7 @@ def combat_tick(state,actions):
         # Ally healing / shielding projectiles along path
         if b.get("heal_ally",0)>0 or b.get("byron_heal_ally",0)>0 or b.get("partner_heal") or b.get("wendy_ally_shield",0)>0:
             for aid,ally in alive.items():
-                if aid[0]!=b["side"] or aid==b.get("owner") or aid in already or in_realm(ally,tick)!=b_realm:
+                if aid[0]!=b["side"] or aid==b.get("owner") or aid in already or (b.get("hit_group") is not None and aid in b["hit_group"]) or in_realm(ally,tick)!=b_realm:
                     continue
                 if circle_t(a,z,ally["pos"],radius=hit_radius+0.25) is not None:
                     ph=b.get("partner_heal")
@@ -2517,8 +2517,13 @@ def combat_tick(state,actions):
                     elif b.get("heal_ally",0)>0:
                         heal_from_ability(b_owner, ally, b["heal_ally"], tick)
                         b["hit"].append(aid)
+                        if b.get("hit_group") is not None and aid not in b["hit_group"]:
+                            b["hit_group"].append(aid)
                     elif b.get("byron_heal_ally",0)>0:
-                        heal_from_ability(b_owner, ally, b["byron_heal_ally"], tick)
+                        per_h=round(b["byron_heal_ally"]/3.0)
+                        heal_from_ability(b_owner, ally, per_h, tick)
+                        ally["hot_until"]=max(ally.get("hot_until",0),tick+11)
+                        ally["hot_hps"]=max(ally.get("hot_hps",0),per_h)
                         b["hit"].append(aid)
                         if not b.get("pierce"):
                             first=-1
@@ -2644,6 +2649,12 @@ def combat_tick(state,actions):
             damage=round(dmg)+rt_pop+rey_pop
             if b.get("hit_group") is not None and target not in b["hit_group"]:
                 b["hit_group"].append(target)
+            if b.get("pure_dot",0)>1:
+                dot_n=b["pure_dot"]
+                per_dot=round(damage/dot_n)
+                t_unit["poison_ticks"]=max(t_unit.get("poison_ticks",0),dot_n-1)
+                t_unit["poison_dmg"]=max(t_unit.get("poison_dmg",0),per_dot)
+                damage=per_dot+b.get("pure_dot_bonus",0)
             if not b.get("sticky"):
                 hits[target]=hits.get(target,0)+damage
             if owner and "vision" in owner.get("gears",()):
@@ -2932,7 +2943,7 @@ def combat_tick(state,actions):
                 rect=[round(t_unit["pos"][0]-1.0,2),round(t_unit["pos"][1]-1.0,2),2.0,2.0]
                 if place_wall(state,rect):
                     state.setdefault("temp_walls",[]).append({"rect":rect,"until":tick+25,"owner":b.get("owner"),"side":b["side"]})
-            if "poison" in bmechs and not b.get("crow_poison") and not b.get("spawn_zone"):
+            if "poison" in bmechs and not b.get("crow_poison") and not b.get("spawn_zone") and not b.get("pure_dot"):
                 t_unit["poison_ticks"]=3
                 t_unit["poison_dmg"]=max(80,round(damage*.14))
             if "slow" in bmechs:
@@ -3034,7 +3045,14 @@ def combat_tick(state,actions):
                 hit_any=False
                 for eid,enemy in alive.items():
                     if eid[0]!=b["side"] and distance(land_pos,enemy["pos"])<=b["aoe_r"]:
-                        hits[eid]=hits.get(eid,0)+round(b["damage"])
+                        if b.get("pure_dot",0)>1:
+                            dot_n=b["pure_dot"]
+                            per_dot=round(b["damage"]/dot_n)
+                            enemy["poison_ticks"]=max(enemy.get("poison_ticks",0),dot_n-1)
+                            enemy["poison_dmg"]=max(enemy.get("poison_dmg",0),per_dot)
+                            hits[eid]=hits.get(eid,0)+per_dot+b.get("pure_dot_bonus",0)
+                        else:
+                            hits[eid]=hits.get(eid,0)+round(b["damage"])
                         if b.get("gadget_stun",0)>0:
                             enemy["stun_until"]=max(enemy.get("stun_until",0),tick+b["gadget_stun"])
                         if b.get("super_slow",0)>0:

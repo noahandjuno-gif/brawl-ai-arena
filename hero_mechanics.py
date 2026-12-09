@@ -2832,9 +2832,9 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
             for pi in range(3):
                 ang = base_ang + (pi - 1) * 0.16
                 mk_b(damage * 0.80, vec=[math.cos(ang), math.sin(ang)], pierce=inj, cg=10,
-                     extra={"byron_heal_ally": round(damage * 0.45)})
+                     extra={"byron_heal_ally": round(damage * 0.80), "pure_dot": 3})
         else:
-            mk_b(damage, pierce=inj, cg=22, extra={"byron_heal_ally": round(damage * 0.75)})
+            mk_b(damage, pierce=inj, cg=22, extra={"byron_heal_ally": round(damage), "pure_dot": 3})
         return True
 
     # --- Glowy: tethers beam to enemy or ally ---
@@ -2984,11 +2984,11 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
         mk_b(damage, pierce=pr, over_wall=pr, cg=28, extra={"gadget_poison": 600 if in_swamp else 0})
         return True
 
-    # --- Willow: Spellbound instant +600 & Love is Blind reload slow ---
+    # --- Willow: authentic 3-tick pure DoT (800 x 3 = 2400; Spellbound +600 instant) & Love is Blind reload slow ---
     if hero == "willow":
         sb = u.pop("willow_spellbound", False)
-        mk_b(damage + (600 if sb else 0), left=min(reach, d), over_wall=True, aoe_r=1.5, cg=20,
-             extra={"willow_love": (sidx == 0)})
+        mk_b(damage, left=min(reach, d), over_wall=True, aoe_r=1.5, cg=20,
+             extra={"willow_love": (sidx == 0), "pure_dot": 3, "pure_dot_bonus": 600 if sb else 0})
         return True
 
     # --- Barley: Medical Use (+540), Extra Noxious (+200/tick), authentic 2-tick puddle (1600/1800 x 2) ---
