@@ -2067,6 +2067,36 @@ def execute_gadget(sim, state, uid, u, aim, alive, hits, bullets, tick):
         return
 
 
+def _hit_non_heroes(sim, state, side, center, radius, dmg, tick):
+    """Apply melee/AoE basic attack damage to enemy summons and Heist safe."""
+    hit = False
+    for sm in state.get("summons", []):
+        if sm["side"] != side and sm["hp"] > 0 and sim.distance(center, sm["pos"]) <= radius + 0.4:
+            sm["hp"] = max(0, sm["hp"] - round(dmg))
+            hit = True
+    if state["mode"] == "heist":
+        esafe = state["heist_state"]["safes"][sim.other(side)]
+        if sim.distance(center, esafe["pos"]) <= radius + 0.85:
+            if sim.damage_safe(state, sim.other(side), round(dmg), tick) > 0:
+                hit = True
+    return hit
+
+
+def _hit_non_heroes_seg(sim, state, side, p0, p1, radius, dmg, tick):
+    """Apply dash-attack damage along segment p0->p1 to enemy summons and Heist safe."""
+    hit = False
+    for sm in state.get("summons", []):
+        if sm["side"] != side and sm["hp"] > 0 and sim.circle_t(p0, p1, sm["pos"], radius=radius) is not None:
+            sm["hp"] = max(0, sm["hp"] - round(dmg))
+            hit = True
+    if state["mode"] == "heist":
+        esafe = state["heist_state"]["safes"][sim.other(side)]
+        if sim.circle_t(p0, p1, esafe["pos"], radius=radius + 0.55) is not None:
+            if sim.damage_safe(state, sim.other(side), round(dmg), tick) > 0:
+                hit = True
+    return hit
+
+
 def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_ammo_shot, reach, damage, speed, is_hyper):
     """Authentic per-hero main attack patterns for all 111 heroes.
     Returns True if handled specifically, False to use the standard single-projectile path.
@@ -2528,6 +2558,8 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
             if eid[0] != side and sim.circle_t(start_pos, dash_end, enemy["pos"], radius=sim.RADIUS + 0.55) is not None:
                 hits[eid] = hits.get(eid, 0) + round(damage)
                 hit_any = True
+        if _hit_non_heroes_seg(sim, state, side, start_pos, dash_end, sim.RADIUS + 0.55, damage, tick):
+            hit_any = True
         if hit_any:
             sim.add_charge(u, 22)
         return True
@@ -2581,11 +2613,13 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
                     hits[eid] = hits.get(eid, 0) + round(1500 * scale)
                     apply_heal(sim, u, u, round(1500 * scale * 0.35), tick)
                     sim.add_charge(u, 20)
+            _hit_non_heroes_seg(sim, state, side, start, u["pos"], 1.0, 1500 * scale, tick)
         else:
+            hg = []
             for pi in range(3):
                 ang = base_ang + (pi - 1) * 0.35
-                mk_b(2000 * scale * 0.60, vec=[math.cos(ang), math.sin(ang)], left=3.67, pierce=True, cg=14,
-                     extra={"lifesteal_ratio": 0.35})
+                mk_b(2000 * scale, vec=[math.cos(ang), math.sin(ang)], left=3.67, pierce=True, cg=20,
+                     extra={"lifesteal_ratio": 0.35, "hit_group": hg})
         return True
 
     # --- Mina: 3-stage combo (8.0 narrow -> 6.0 med -> 4.67 wide, resets after 2.4s) ---
@@ -2639,6 +2673,7 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
                 if ls > 0:
                     apply_heal(sim, u, u, round(ed * ls), tick)
                 sim.add_charge(u, 22)
+        _hit_non_heroes(sim, state, side, u["pos"], 1.8, damage, tick)
         return True
 
     # --- Gigi: spinning AoE + speed burst ---
@@ -2648,6 +2683,7 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
             if eid[0] != side and sim.distance(u["pos"], e["pos"]) <= reach:
                 hits[eid] = hits.get(eid, 0) + round(damage)
                 sim.add_charge(u, 12)
+        _hit_non_heroes(sim, state, side, u["pos"], reach, damage, tick)
         return True
 
     # --- Shade: over-wall melee cone with center crit ---
@@ -2663,6 +2699,7 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
                     if crit and sidx == 0:  # Spooky Speedster
                         u["speed_until"] = max(u.get("speed_until", 0), tick + 6)
                     sim.add_charge(u, 22)
+        _hit_non_heroes(sim, state, side, sim.advance(u["pos"], aim, r * 0.5), r * 0.65, damage, tick)
         return True
 
     # --- Trunk: spinning AoE (outer ring crit) + spawns ants ---
@@ -2676,6 +2713,7 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
                 mult = 1.40 if dist_e >= reach * 0.55 else 1.0
                 hits[eid] = hits.get(eid, 0) + round(damage * mult)
                 sim.add_charge(u, 20)
+        _hit_non_heroes(sim, state, side, u["pos"], reach, damage, tick)
         return True
 
     # --- Lumi: throw 1st star, throw 2nd star, 3rd recalls both damaging on return ---
@@ -2873,6 +2911,7 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
                     if sidx == 0:
                         e["slow_until"] = max(e.get("slow_until", 0), tick + 13)
                     sim.add_charge(u, 22)
+            _hit_non_heroes(sim, state, side, u["pos"], 2.0, damage * 1.2, tick)
         else:
             for bi in range(2):
                 mk_b(1200 * scale, left=7.0, start_tick=tick + bi, cg=11)
@@ -2905,6 +2944,8 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
                 if eid[0] != side and sim.distance(u["pos"], enemy["pos"]) <= reach:
                     hits[eid] = hits.get(eid, 0) + round(d_amt)
                     hit_any = True
+            if _hit_non_heroes(sim, state, side, u["pos"], reach, d_amt, tick):
+                hit_any = True
             if hit_any:
                 sim.add_charge(u, 26)
         return True
@@ -2919,6 +2960,8 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
                 if sl:
                     enemy["slow_until"] = max(enemy.get("slow_until", 0), tick + sl)
                 hit_any = True
+        if _hit_non_heroes(sim, state, side, u["pos"], reach, damage, tick):
+            hit_any = True
         if hit_any:
             sim.add_charge(u, 26)
         return True
@@ -3755,7 +3798,9 @@ def execute_super(sim, state, uid, u, aim, alive, hits, bullets, tick):
         sim.break_terrain(state, impact, r * 0.8)
         for eid, e in alive.items():
             if eid[0] != side and sim.distance(impact, e["pos"]) <= r:
-                e["pos"] = clamp_pos(sim, sim.advance(e["pos"], impact, sim.distance(e["pos"], impact) * 0.85))
+                de = sim.distance(e["pos"], impact)
+                if de > 0.05:
+                    sim.knockback(state, e, [(impact[i] - e["pos"][i]) / de for i in range(2)], de * 0.85)
                 hits[eid] = hits.get(eid, 0) + 1600
                 e["stun_until"] = max(e.get("stun_until", 0), tick + 4)
         pm = 1.25 if has_gear(u, "pet_power") else 1.0

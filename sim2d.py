@@ -2066,6 +2066,13 @@ def combat_tick(state,actions):
                     hits[eid]=hits.get(eid,0)+edmg
                     if alive.get(z.get("owner")):
                         add_charge(alive[z["owner"]], 9, state, z["owner"], tick)
+            for sm in state.get("summons",[]):
+                if sm["side"]!=zside and sm["hp"]>0 and distance(sm["pos"],zpos)<=zr+0.3:
+                    sm["hp"]=max(0,sm["hp"]-round(zdps))
+            if state["mode"]=="heist":
+                esafe=state["heist_state"]["safes"][other(zside)]
+                if distance(esafe["pos"],zpos)<=zr+0.85:
+                    damage_safe(state,other(zside),round(zdps),tick)
             continue
         if zk=="twister":
             for eid,enemy in alive.items():
@@ -2450,9 +2457,16 @@ def combat_tick(state,actions):
                     b["damage"]+=600
                     b["pass_go"]=False
                 b["over_wall"]=True
-        # Homing guidance (Piper Homemade Recipe, Meeple, Gene Vengeful Spirits, Hank/Belle HC)
+        # Homing guidance (limited to forward 7.0-tile cone so bullets never curve toward far-off enemies behind!)
         if b.get("homing"):
-            hcands=[(distance(b["pos"],e["pos"]),eid,e) for eid,e in alive.items() if eid[0]!=b["side"] and is_detected(state,eid,b["side"])]
+            hcands=[]
+            for eid,e in alive.items():
+                if eid[0]!=b["side"] and is_detected(state,eid,b["side"]):
+                    hd0=distance(b["pos"],e["pos"])
+                    if 0.05<hd0<=7.0:
+                        dot0=((e["pos"][0]-b["pos"][0])*b["vec"][0]+(e["pos"][1]-b["pos"][1])*b["vec"][1])/hd0
+                        if dot0>=0.45:
+                            hcands.append((hd0,eid,e))
             if hcands:
                 _,_,te=min(hcands,key=lambda item:(item[0],item[1]))
                 hd=max(0.03,distance(b["pos"],te["pos"]))
@@ -2918,7 +2932,7 @@ def combat_tick(state,actions):
                 rect=[round(t_unit["pos"][0]-1.0,2),round(t_unit["pos"][1]-1.0,2),2.0,2.0]
                 if place_wall(state,rect):
                     state.setdefault("temp_walls",[]).append({"rect":rect,"until":tick+25,"owner":b.get("owner"),"side":b["side"]})
-            if "poison" in bmechs and not b.get("crow_poison"):
+            if "poison" in bmechs and not b.get("crow_poison") and not b.get("spawn_zone"):
                 t_unit["poison_ticks"]=3
                 t_unit["poison_dmg"]=max(80,round(damage*.14))
             if "slow" in bmechs:
