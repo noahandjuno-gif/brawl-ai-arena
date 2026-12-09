@@ -785,13 +785,13 @@ def tick_hero_states(sim, state, alive, hits, bullets, tick):
             # Kit Cardboard Box stationary super charge +100%
             if hero == "kit" and u.get("cardboard_until", 0) > tick and not any(abs(v) > 0.01 for v in u.get("vel", (0, 0))):
                 sim.add_charge(u, 5.0)
-            # Glowy active tether beams (ally heal + enemy dmg, expires after 3s unless refreshed)
+            # Glowy active tether beams (infinite duration while within 7.5 tiles & clear LoS; break via wall/range)
             if hero == "glowy":
                 t_e = u.get("tether_enemy")
                 t_a = u.get("tether_ally")
                 amp = 2.0 if u.get("lumens_until", 0) > tick else 1.0
                 both = False
-                if t_e and tick < u.get("tether_enemy_until", 0) and t_e in alive and sim.distance(u["pos"], alive[t_e]["pos"]) <= 7.5 and sim.line_of_fire(state, u["pos"], alive[t_e]["pos"]):
+                if t_e and t_e in alive and sim.distance(u["pos"], alive[t_e]["pos"]) <= 7.5 and sim.line_of_fire(state, u["pos"], alive[t_e]["pos"]):
                     edmg = round(1000 * amp)
                     hits[t_e] = hits.get(t_e, 0) + edmg
                     if sidx == 1:  # Parasitism
@@ -799,7 +799,7 @@ def tick_hero_states(sim, state, alive, hits, bullets, tick):
                     both = True
                 else:
                     u["tether_enemy"] = None
-                if t_a and tick < u.get("tether_ally_until", 0) and t_a in alive and sim.distance(u["pos"], alive[t_a]["pos"]) <= 7.5 and sim.line_of_fire(state, u["pos"], alive[t_a]["pos"]):
+                if t_a and t_a in alive and sim.distance(u["pos"], alive[t_a]["pos"]) <= 7.5 and sim.line_of_fire(state, u["pos"], alive[t_a]["pos"]):
                     apply_heal(sim, u, alive[t_a], round(900 * amp), tick)
                     if both and sidx == 0:  # Biotic Ecosystem
                         alive[t_e]["biotic_debuff_until"] = tick + 6
@@ -2804,12 +2804,10 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
                     best_a = (sc, oid)
         if best_e and (best_a is None or best_e[0] <= best_a[0]):
             u["tether_enemy"] = best_e[1]
-            u["tether_enemy_until"] = tick + 15
             hits[best_e[1]] = hits.get(best_e[1], 0) + round(damage * 0.5)
             sim.add_charge(u, 15)
         elif best_a:
             u["tether_ally"] = best_a[1]
-            u["tether_ally_until"] = tick + 15
             apply_heal(sim, u, alive[best_a[1]], 900, tick)
         else:
             mk_b(damage, cg=18)
