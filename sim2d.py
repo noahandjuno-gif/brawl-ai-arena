@@ -2220,11 +2220,17 @@ def combat_tick(state,actions):
         enemies=[(eid,e) for eid,e in alive.items() if eid[0]!=sside and is_detected(state,eid,sside)]
         target_pt=None
         target_eid=None
+        best_d=1e9
         if enemies:
             target_eid,te=min(enemies,key=lambda p:distance(sm["pos"],p[1]["pos"]))
             target_pt=te["pos"]
-        elif state["mode"]=="heist":
-            target_pt=state["heist_state"]["safes"][other(sside)]["pos"]
+            best_d=distance(sm["pos"],target_pt)
+        if state["mode"]=="heist":
+            spos=state["heist_state"]["safes"][other(sside)]["pos"]
+            sd=distance(sm["pos"],spos)
+            if sd<best_d:
+                target_eid=None
+                target_pt=spos
         if target_pt is not None:
             dist_t=distance(sm["pos"],target_pt)
             if sm["speed"]>0 and tick>=sm.get("freeze_until",0) and dist_t>sm["range"]*0.85:

@@ -3804,6 +3804,8 @@ def execute_super(sim, state, uid, u, aim, alive, hits, bullets, tick):
                 hits[eid] = hits.get(eid, 0) + 1600
                 e["stun_until"] = max(e.get("stun_until", 0), tick + 4)
         pm = 1.25 if has_gear(u, "pet_power") else 1.0
+        state["summons"] = [s for s in state.get("summons", [])
+                            if not (s.get("owner") == uid and s["kind"] in ("tara_shadow", "tara_healer"))]
         if sidx == 0:  # Black Portal
             state.setdefault("summons", []).append({
                 "kind": "tara_shadow", "side": side, "owner": uid, "pos": impact,
