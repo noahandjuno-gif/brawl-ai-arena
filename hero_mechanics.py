@@ -2913,9 +2913,14 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
             sim.add_charge(u, 26)
         return True
 
-    # --- Amber: ignites Amber oil puddles when firing over them ---
+    # --- Amber: authentic continuous flame stream (2 flames x 360 = 720 per 0.2s tick = 3600 DPS) ---
     if hero == "amber":
-        mk_b(damage * 0.35, cg=8, extra={"ignite_oil": True, "amber_siphon": (sidx == 1)})
+        flame_dmg = round(360 * scale)
+        for fi in range(2):
+            off = (-0.04 if fi == 0 else 0.04)
+            ang = base_ang + off
+            mk_b(flame_dmg, vec=[math.cos(ang), math.sin(ang)], cg=4,
+                 extra={"ignite_oil": True, "amber_siphon": (sidx == 1)})
         return True
 
     # --- Angelo: arrow empowered by swamp poison + Master Fletcher pierce ---

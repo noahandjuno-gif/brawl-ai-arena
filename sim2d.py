@@ -1579,9 +1579,9 @@ def _spawn_shot(state, uid, u, aim, alive, bullets, tick, hits=None, full_ammo_s
                             "bea_super_shot":False,"aoe_r":0.0,"spawn_zone":None,"knockback":0.0,"charge_gain":6,
                             "start_tick":tick+(bi//2)})
         return
-    # Stu 2-shot burst where a single hit fully charges Super (100%)
+    # Stu 2-shot burst (1080 x 2 = 2160 authentic) where a single hit fully charges Super (100%)
     if u["hero"]=="stu":
-        per_b=round(damage*0.5)
+        per_b=round(1080*(damage/max(1,roster_stats("stu")[3])))
         for bi in range(2):
             bullets.append({"pos":u["pos"][:],"origin":u["pos"][:],"vec":direction,"left":reach,"reach":reach,"speed":speed,
                             "damage":per_b,"side":uid[0],"owner":uid,"hero":"stu",
@@ -2294,6 +2294,8 @@ def combat_tick(state,actions):
             early_rel=(u["hero"] in CHARGE_HEROES and tick>ps.get("start_tick",tick) and not order.get("fire"))
             if tick>=ps["fire_tick"] or early_rel:
                 u["pending_shot"]=None
+                if early_rel:
+                    u["next_fire"]=min(u["next_fire"],tick+1)
                 c_frac=1.0 if tick>=ps["fire_tick"] else min(1.0,(tick-ps.get("start_tick",tick))/max(1,ps.get("full_wt",1)))
                 _spawn_shot(state,uid,u,ps["aim"],alive,bullets,tick,hits=hits,full_ammo_shot=ps.get("full_ammo",False),charge_frac=c_frac)
         # Airborne, Dive, Sleep, Stunned or cocooned units cannot act
@@ -2391,9 +2393,14 @@ def combat_tick(state,actions):
         max_hp=hm.unit_max_hp(_SIM, u)
         wt,should_root=hero_windup(u["hero"],u["hp"],max_hp)
         was_full=(u["ammo"]==cap_ammo)
-        if was_full: u["reload_tick"]=tick+reload_ticks(u["hero"], u.get("gears",()), u, state, uid, tick)
-        u["ammo"]-=1
-        u["next_fire"]=tick+max(wt+1,math.ceil(interval/DT))
+        if u["hero"]=="amber":
+            u["ammo"]=max(0,u["ammo"]-2)
+            u["reload_tick"]=tick+reload_ticks(u["hero"], u.get("gears",()), u, state, uid, tick)
+            u["next_fire"]=tick+1
+        else:
+            if was_full: u["reload_tick"]=tick+reload_ticks(u["hero"], u.get("gears",()), u, state, uid, tick)
+            u["ammo"]-=1
+            u["next_fire"]=tick+max(wt+1,math.ceil(interval/DT))
         if wt>0:
             u["pending_shot"]={"fire_tick":tick+wt,"start_tick":tick,"full_wt":wt,"aim":list(aim),"full_ammo":was_full}
             if should_root:
