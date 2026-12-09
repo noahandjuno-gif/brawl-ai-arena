@@ -309,8 +309,8 @@ def unit_damage_taken_mod(sim, state, uid, u, damage, tick, alive=None, hits=Non
         damage = round(damage * 0.70)
     elif hero == "bibi" and sidx == 1 and u.get("homerun_ready"):  # Batting Stance
         damage = round(damage * 0.80)
-    elif hero == "jacky" and sidx == 1:  # Hardy Hard Hat
-        damage = round(damage * 0.75)
+    elif hero == "jacky" and sidx == 1:  # Hardy Hard Hat (authentic 20% dmg reduction)
+        damage = round(damage * 0.80)
     elif hero == "carl" and sidx == 1 and u.get("carl_spin_until", 0) > tick:  # Protective Pirouette
         damage = round(damage * 0.65)
     elif hero == "colette" and sidx == 1:  # Mass Tax
@@ -4101,11 +4101,15 @@ def execute_super(sim, state, uid, u, aim, alive, hits, bullets, tick):
             u["cc_immune_until"] = tick + 15
         return True
 
-    # --- Jacky: pull all nearby enemies toward Jacky (HC slows 1.5s) ---
+    # --- Jacky: pull all nearby enemies toward Jacky (blocked by walls, interrupts pending shot, HC slows 1.5s) ---
     if hero == "jacky":
         for eid, e in alive.items():
             if eid[0] != side and sim.distance(u["pos"], e["pos"]) <= 4.5:
-                e["pos"] = clamp_pos(sim, sim.advance(e["pos"], u["pos"], max(0.0, sim.distance(e["pos"], u["pos"]) - 1.1)))
+                dist_e = sim.distance(e["pos"], u["pos"])
+                pull_d = max(0.0, dist_e - 1.1)
+                if dist_e > 0.05 and pull_d > 0:
+                    sim.knockback(state, e, [(u["pos"][i] - e["pos"][i]) / dist_e for i in range(2)], pull_d)
+                e["pending_shot"] = None
                 if is_hc:
                     e["slow_until"] = max(e.get("slow_until", 0), tick + 8)
         return True

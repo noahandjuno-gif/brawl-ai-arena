@@ -1533,6 +1533,15 @@ def _spawn_shot(state, uid, u, aim, alive, bullets, tick, hits=None, full_ammo_s
                 if inside_cover(state,enemy["pos"]):
                     enemy["reveal_until"]=max(enemy.get("reveal_until",0),tick+REVEAL_TICKS)
                 hit_any=True
+        for sm in state.get("summons", []):
+            if sm["side"] != side and sm["hp"] > 0 and distance(u["pos"], sm["pos"]) <= reach + 0.4:
+                sm["hp"] = max(0, sm["hp"] - round(damage))
+                hit_any = True
+        if state["mode"] == "heist":
+            esafe = state["heist_state"]["safes"][other(side)]
+            if distance(u["pos"], esafe["pos"]) <= reach + 0.85:
+                if damage_safe(state, other(side), round(damage), tick) > 0:
+                    hit_any = True
         if hit_any:
             add_charge(u, 26)
         return
