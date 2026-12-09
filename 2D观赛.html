@@ -696,7 +696,7 @@ fetch('replays_index.json?t='+Date.now()).then(r=>r.ok?r.json():null).then(group
  pickSel.onchange=()=>loadReplayPath(pickSel.value);
  get('replay-prev').onclick=()=>{if(pickSel.selectedIndex>0){pickSel.selectedIndex--;loadReplayPath(pickSel.value);}};
  get('replay-next').onclick=()=>{if(pickSel.selectedIndex<pickSel.options.length-1){pickSel.selectedIndex++;loadReplayPath(pickSel.value);}};
- populatePicks(0,false);
+ populatePicks(0,!replayParam&&!live);
  if(replayParam){
    const dec=decodeURIComponent(replayParam);
    groups.forEach((g,gi)=>{const idx=g.items.findIndex(it=>it.path===dec);if(idx>=0){grpSel.value=String(gi);populatePicks(gi,false);pickSel.selectedIndex=idx;}});

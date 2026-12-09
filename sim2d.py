@@ -968,6 +968,14 @@ def settle_ball(state,alive):
             wt = wall_entry(state, cur, nxt, margin=b_rad, walk=False)
             if wt <= 1.0:
                 hit_t = max(0.0, wt - 0.02)
+                hit_pt = [cur[0] + (nxt[0] - cur[0]) * wt, cur[1] + (nxt[1] - cur[1]) * wt]
+                # Super kick breaks destructible walls upon actual impact (never telekinetically, never iron walls!)
+                if bs.get("super_kick"):
+                    before_n = len(state["geometry"]["walls"])
+                    break_terrain(state, hit_pt, 1.35)
+                    if len(state["geometry"]["walls"]) < before_n:
+                        cur = nxt
+                        break
                 cur = [cur[0] + (nxt[0] - cur[0]) * hit_t, cur[1] + (nxt[1] - cur[1]) * hit_t]
                 # Determine wall normal (X-face vs Y-face) for authentic bounce
                 hit_x = wall_entry(state, cur, [cur[0] + (0.35 if vx >= 0 else -0.35), cur[1]], margin=b_rad, walk=False) <= 1.0
@@ -983,6 +991,8 @@ def settle_ball(state,alive):
                 break
         bs["pos"] = [round(cur[0], 3), round(cur[1], 3)]
         bs["vec"] = [round(vx * 0.84, 3), round(vy * 0.84, 3)]
+        if math.hypot(*bs["vec"]) < 3.0:
+            bs["super_kick"] = False
         nearby=sorted((distance(u["pos"],bs["pos"]),uid) for uid,u in alive.items()
                       if distance(u["pos"],bs["pos"])<=.85 and not (uid==bs.get("kick_ignore") and state["tick"]<bs.get("kick_until",0)))
         if nearby:
@@ -2338,22 +2348,24 @@ def combat_tick(state,actions):
             activate_gadget(state, uid, u, aim or order.get("move_to") or u["pos"], alive, hits, tick, bullets)
         # Brawl Ball authentic kicking: carrier must explicitly fire with ammo (>=1) or full Super
         if state["mode"]=="brawlBall" and state["ball_state"].get("carrier")==uid:
-            if order.get("fire") and aim is not None and distance(u["pos"],aim)>=.03:
+            if (order.get("fire") or order.get("super")) and aim is not None and distance(u["pos"],aim)>=.03:
                 d=distance(u["pos"],aim)
-                if u.get("super",0)>=100:
+                want_super = bool(order.get("super")) or (order.get("fire") and u["ammo"] < 1)
+                if want_super and u.get("super",0)>=100:
                     u["super"]=0
                     u["last_combat_tick"]=tick
-                    break_terrain(state,advance(u["pos"],aim,min(4.5,d)),1.8)
                     state["ball_state"]["vec"]=[(aim[0]-u["pos"][0])/d*16.0,(aim[1]-u["pos"][1])/d*16.0]
+                    state["ball_state"]["super_kick"]=True
                     state["ball_state"]["carrier"]=None
                     state["ball_state"]["kick_ignore"]=uid
                     state["ball_state"]["kick_until"]=tick+3
-                elif u["ammo"]>=1 and tick>=u["next_fire"]:
+                elif order.get("fire") and u["ammo"]>=1 and tick>=u["next_fire"]:
                     if u["ammo"]==cap_ammo: u["reload_tick"]=tick+reload_ticks(u["hero"], u.get("gears",()), u, state, uid, tick)
                     u["ammo"]-=1
                     u["next_fire"]=tick+3
                     u["last_combat_tick"]=tick
                     state["ball_state"]["vec"]=[(aim[0]-u["pos"][0])/d*12.5,(aim[1]-u["pos"][1])/d*12.5]
+                    state["ball_state"]["super_kick"]=False
                     state["ball_state"]["carrier"]=None
                     state["ball_state"]["kick_ignore"]=uid
                     state["ball_state"]["kick_until"]=tick+3
