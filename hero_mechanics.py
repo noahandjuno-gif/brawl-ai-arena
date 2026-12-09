@@ -4114,21 +4114,20 @@ def execute_super(sim, state, uid, u, aim, alive, hits, bullets, tick):
                     e["slow_until"] = max(e.get("slow_until", 0), tick + 8)
         return True
 
-    # --- Ollie: dash + hypnotic attraction (+Renegade SP1 3000 shield) ---
+    # --- Ollie: dash + 1.0s delayed hypnotic blast (consumes half ammo & blocks fire during windup unless HC; +Renegade 3000 shield) ---
     if hero == "ollie":
-        if not is_hc and u["ammo"] > 0:
-            u["ammo"] -= 1
+        if not is_hc:
+            u["ammo"] = max(0, u["ammo"] - max(1, (u["ammo"] + 1) // 2))
+            u["next_fire"] = max(u.get("next_fire", 0), tick + 5)
         tp = clamp_pos(sim, sim.advance(u["pos"], aim, 5.5 if is_hc else 4.2))
         if sim.can_move(state, u["pos"], tp, u):
             u["pos"] = tp
         if sidx == 1:  # Renegade
             u["decay_shield"] = 3000
             u["decay_rate"] = 150
-        for eid, e in alive.items():
-            if eid[0] != side and sim.distance(u["pos"], e["pos"]) <= (4.2 if is_hc else 3.2):
-                hits[eid] = hits.get(eid, 0) + 1600
-                e["stun_until"] = max(e.get("stun_until", 0), tick + 10)
-                e["pos"] = clamp_pos(sim, sim.advance(e["pos"], u["pos"], 1.5))
+        sim.add_zone(state, u["pos"], 4.2 if is_hc else 3.2, side, "delayed_blast", tick + 5, 1600, uid)
+        state["zones"][-1]["attach"] = uid
+        state["zones"][-1]["stun"] = 10
         return True
 
     # --- Wendy: destructible Shield Generator (+Solar Shield +1200 HP; Slowing Shield slows enemies) ---
