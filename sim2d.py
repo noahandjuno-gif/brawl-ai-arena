@@ -2958,6 +2958,8 @@ def combat_tick(state,actions):
             flip_x=wall_entry(state,hit_pos,[hit_pos[0]+vx*.25,hit_pos[1]])<=1
             b["vec"]=[-vx,vy] if flip_x else [vx,-vy]
             b["bounces"]-=1
+            if b.get("hero")=="rico":
+                b["left"]+=1.67
             if b.get("super_bouncy") and not b.get("bounced_once"):
                 b["damage"]+=240
                 b["bounced_once"]=True
@@ -3069,93 +3071,98 @@ def combat_tick(state,actions):
                 if hit_any and alive.get(b.get("owner")) and not b.get("is_super"):
                     add_charge(alive[b["owner"]], 22, state, b.get("owner"), tick)
     state["bullets"]=remaining
-    for uid,damage in list(hits.items()):
-        if uid not in alive:
-            continue
-        u=alive[uid]
-        if u.get("cocoon_hp",0)>0:
-            u["cocoon_hp"]=max(0,u["cocoon_hp"]-damage)
-            if u["cocoon_hp"]==0:
-                u["cocoon_until"]=0
-            continue
-        u["last_combat_tick"]=tick
-        damage = hm.unit_damage_taken_mod(_SIM, state, uid, u, damage, tick, alive=alive, hits=hits)
-        if u["hero"] == "pearl" and u.get("star_power_idx") == 1 and u.get("heat",0) >= .8:
-            damage = round(damage * .8)
-        if u.get("hyper_until",0)>tick:
-            damage=round(damage*(1-hero_hc(u["hero"])["shield"]/100))
-        if u.get("gear_shield",0)>0:
-            absorbed=min(u["gear_shield"],damage)
-            u["gear_shield"]-=absorbed
-            damage-=absorbed
-        if "tank_charge" in hero_mechs(u["hero"]):
-            add_charge(u, min(damage,u["hp"])/hm.unit_max_hp(_SIM, u)*45, state, uid, tick)
-        if u["hero"] == "wendy" and u.get("personal_shield",0):
-            absorbed = min(damage,u["personal_shield"])
-            u["personal_shield"] -= absorbed
-            damage -= absorbed
-            add_charge(u, 15 * absorbed / (.4 * hm.unit_max_hp(_SIM, u)), state, uid, tick)
-        u["hp"]=max(0,u["hp"]-damage)
-        # Draco Last Stand: cannot drop below 1 HP
-        if u["hero"]=="draco" and u["hp"]==0 and u.get("last_stand_until",0)>tick:
-            u["hp"]=1
-        # Shelly Band-Aid Star Power: heals 2340 HP when dropping below 40% HP (15s CD)
-        if u["hp"]>0 and u["hero"]=="shelly" and hm.sp_idx(u)==1 and tick>=u.get("band_aid_cd",0):
-            umhp=hm.unit_max_hp(_SIM, u)
-            if u["hp"]<umhp*0.40:
-                hm.apply_heal(_SIM, u, u, 2340, tick)
-                u["band_aid_cd"]=tick+75
-        # Meg Mecha destroyed -> ejects to Human form (4600 HP + Force Field SP0 30% shield 10s)
-        if u["hp"]==0 and u["hero"]=="meg" and u.get("meg_form","mecha")!="human":
-            u["meg_form"]="human"
-            u["hp"]=hm.unit_max_hp(_SIM, u)
-            if hm.sp_idx(u)==0:
-                u["meg_shield_until"]=tick+50
-            continue
-        if u["hp"]==0:
-            for key in ("rush","roll_distance","roll_heading","split_origin","heat","enraged_until","tracked_enemies"):
-                u.pop(key,None)
-            dm=u.get("marks",{}).pop("doug",None)
-            if dm and tick<dm.get("until",0):
-                u["doug_revive_at"]=tick+10
-                u["doug_fast_food"]=dm.get("fast_food",False)
-                if dm.get("hc"):
-                    for eid,enemy in alive.items():
-                        if eid[0]!=uid[0] and distance(u["pos"],enemy["pos"])<=3.0:
-                            enemy["hp"]=max(0,enemy["hp"]-2400)
-                u["vel"]=[0.0,0.0]
+    reflect_hits={}
+    for pass_i in range(2):
+        cur_hits = hits if pass_i == 0 else reflect_hits
+        for uid,damage in list(cur_hits.items()):
+            if uid not in alive or alive[uid]["hp"]<=0:
+                continue
+            u=alive[uid]
+            if u.get("cocoon_hp",0)>0:
+                u["cocoon_hp"]=max(0,u["cocoon_hp"]-damage)
+                if u["cocoon_hp"]==0:
+                    u["cocoon_until"]=0
+                continue
+            damage = hm.unit_damage_taken_mod(_SIM, state, uid, u, damage, tick, alive=alive, hits=(reflect_hits if pass_i == 0 else None))
+            if damage <= 0:
+                continue
+            u["last_combat_tick"]=tick
+            if u["hero"] == "pearl" and u.get("star_power_idx") == 1 and u.get("heat",0) >= .8:
+                damage = round(damage * .8)
+            if u.get("hyper_until",0)>tick:
+                damage=round(damage*(1-hero_hc(u["hero"])["shield"]/100))
+            if u.get("gear_shield",0)>0:
+                absorbed=min(u["gear_shield"],damage)
+                u["gear_shield"]-=absorbed
+                damage-=absorbed
+            if "tank_charge" in hero_mechs(u["hero"]):
+                add_charge(u, min(damage,u["hp"])/hm.unit_max_hp(_SIM, u)*45, state, uid, tick)
+            if u["hero"] == "wendy" and u.get("personal_shield",0):
+                absorbed = min(damage,u["personal_shield"])
+                u["personal_shield"] -= absorbed
+                damage -= absorbed
+                add_charge(u, 15 * absorbed / (.4 * hm.unit_max_hp(_SIM, u)), state, uid, tick)
+            u["hp"]=max(0,u["hp"]-damage)
+            # Draco Last Stand: cannot drop below 1 HP
+            if u["hero"]=="draco" and u["hp"]==0 and u.get("last_stand_until",0)>tick:
+                u["hp"]=1
+            # Shelly Band-Aid Star Power: heals 2340 HP when dropping below 40% HP (15s CD)
+            if u["hp"]>0 and u["hero"]=="shelly" and hm.sp_idx(u)==1 and tick>=u.get("band_aid_cd",0):
+                umhp=hm.unit_max_hp(_SIM, u)
+                if u["hp"]<umhp*0.40:
+                    hm.apply_heal(_SIM, u, u, 2340, tick)
+                    u["band_aid_cd"]=tick+75
+            # Meg Mecha destroyed -> ejects to Human form (4600 HP + Force Field SP0 30% shield 10s)
+            if u["hp"]==0 and u["hero"]=="meg" and u.get("meg_form","mecha")!="human":
+                u["meg_form"]="human"
+                u["hp"]=hm.unit_max_hp(_SIM, u)
+                if hm.sp_idx(u)==0:
+                    u["meg_shield_until"]=tick+50
+                continue
+            if u["hp"]==0:
+                for key in ("rush","roll_distance","roll_heading","split_origin","heat","enraged_until","tracked_enemies"):
+                    u.pop(key,None)
+                dm=u.get("marks",{}).pop("doug",None)
+                if dm and tick<dm.get("until",0):
+                    u["doug_revive_at"]=tick+10
+                    u["doug_fast_food"]=dm.get("fast_food",False)
+                    if dm.get("hc"):
+                        for eid,enemy in alive.items():
+                            if eid[0]!=uid[0] and distance(u["pos"],enemy["pos"])<=3.0:
+                                enemy["hp"]=max(0,enemy["hp"]-2400)
+                    u["vel"]=[0.0,0.0]
+                    u["pending_shot"]=None
+                    u["root_until"]=0
+                    if state["mode"]=="brawlBall" and state["ball_state"].get("carrier")==uid:
+                        state["ball_state"]["carrier"]=None
+                    continue
+                u["marks"]={}
                 u["pending_shot"]=None
                 u["root_until"]=0
-                if state["mode"]=="brawlBall" and state["ball_state"].get("carrier")==uid:
-                    state["ball_state"]["carrier"]=None
-                continue
-            u["marks"]={}
-            u["pending_shot"]=None
-            u["root_until"]=0
-            killer_side=other(uid[0])
-            state["kills"][killer_side]+=1
-            killers=[(distance(o["pos"],u["pos"]),oid,o) for oid,o in alive.items() if oid[0]==killer_side and o["hp"]>0]
-            if killers:
-                _,k_uid,k_obj=min(killers)
-                hm.on_unit_kill(_SIM, state, k_uid, k_obj, uid, u, tick)
-            u["revive"]=None if state["mode"]=="knockout" else tick+20
-            if state["mode"]=="gemGrab" and u["gems"]:
-                n_gems=u["gems"]
-                u["gems"]=0
-                for gi in range(n_gems):
-                    ang=(2*math.pi*gi/max(1,n_gems))+(tick%7)*.3
-                    rad=0.0 if n_gems==1 else min(.65,.28+.05*gi)
-                    gx=max(RADIUS,min(WIDTH-RADIUS,u["pos"][0]+math.cos(ang)*rad))
-                    gy=max(RADIUS,min(HEIGHT-RADIUS,u["pos"][1]+math.sin(ang)*rad))
-                    state["gem_state"]["ground"].append({"pos":[round(gx,2),round(gy,2)],"count":1,"ready":tick+2})
-            elif state["mode"]=="bounty":
-                stars=u.get("bounty",2)
-                state["score"][killer_side]+=stars
-                u["bounty"]=2
+                killer_side=other(uid[0])
+                state["kills"][killer_side]+=1
+                killers=[(distance(o["pos"],u["pos"]),oid,o) for oid,o in alive.items() if oid[0]==killer_side and o["hp"]>0]
                 if killers:
-                    k_obj["bounty"]=min(7,k_obj.get("bounty",2)+1)
-            elif state["mode"] in ELIM_MODES and state["mode"]!="knockout":
-                state["score"][killer_side]+=2
+                    _,k_uid,k_obj=min(killers)
+                    hm.on_unit_kill(_SIM, state, k_uid, k_obj, uid, u, tick)
+                u["revive"]=None if state["mode"]=="knockout" else tick+20
+                if state["mode"]=="gemGrab" and u["gems"]:
+                    n_gems=u["gems"]
+                    u["gems"]=0
+                    for gi in range(n_gems):
+                        ang=(2*math.pi*gi/max(1,n_gems))+(tick%7)*.3
+                        rad=0.0 if n_gems==1 else min(.65,.28+.05*gi)
+                        gx=max(RADIUS,min(WIDTH-RADIUS,u["pos"][0]+math.cos(ang)*rad))
+                        gy=max(RADIUS,min(HEIGHT-RADIUS,u["pos"][1]+math.sin(ang)*rad))
+                        state["gem_state"]["ground"].append({"pos":[round(gx,2),round(gy,2)],"count":1,"ready":tick+2})
+                elif state["mode"]=="bounty":
+                    stars=u.get("bounty",2)
+                    state["score"][killer_side]+=stars
+                    u["bounty"]=2
+                    if killers:
+                        k_obj["bounty"]=min(7,k_obj.get("bounty",2)+1)
+                elif state["mode"] in ELIM_MODES and state["mode"]!="knockout":
+                    state["score"][killer_side]+=2
 
     alive_after={uid:u for uid,u in state["units"].items() if u["hp"]>0}
     if state["mode"]=="gemGrab":
