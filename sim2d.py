@@ -2509,7 +2509,7 @@ def combat_tick(state,actions):
         hit_summon=None
         reflected=False
         for uid,u in alive.items():
-            if uid in already or is_untargetable(u,tick): continue
+            if uid in already or (b.get("hit_group") is not None and uid in b["hit_group"]) or is_untargetable(u,tick): continue
             if b.get("spawn_zone") and b["spawn_zone"][0]=="mine": continue
             if u.get("cocoon_hp",0)>0:
                 if uid[0]!=b["side"]: continue
@@ -2619,6 +2619,8 @@ def combat_tick(state,actions):
             if t_unit.get("shield_until",0)>tick:
                 dmg*=.55
             damage=round(dmg)+rt_pop+rey_pop
+            if b.get("hit_group") is not None and target not in b["hit_group"]:
+                b["hit_group"].append(target)
             if not b.get("sticky"):
                 hits[target]=hits.get(target,0)+damage
             if owner and "vision" in owner.get("gears",()):
@@ -2889,6 +2891,8 @@ def combat_tick(state,actions):
                 state["zones"][-1]["slow"]=b.get("super_slow",0)
                 if b.get("residue"):
                     add_zone(state,t_unit["pos"],2.6,b["side"],"residue",tick+30,0,b.get("owner"))
+            if b.get("double_blast"):
+                add_zone(state,t_unit["pos"],1.8,b["side"],"delayed_blast",tick+3,round(b["damage"]),b.get("owner"))
             if b.get("spawn_zone"):
                 zk,zr,zdur,zdps=b["spawn_zone"]
                 add_zone(state,t_unit["pos"],zr,b["side"],zk,tick+zdur,zdps,b.get("owner"))
@@ -2998,6 +3002,8 @@ def combat_tick(state,actions):
                 state["zones"][-1]["cg"]=b.get("charge_gain",14) if not b.get("is_super") else 0
             if b.get("spawn_porter"):
                 state.setdefault("summons",[]).append({"kind":"porter","side":b["side"],"owner":b.get("owner"),"pos":hm.clamp_pos(_SIM,land_pos),"hp":2400,"max_hp":2400,"speed":2.3,"range":4.5,"dmg":600,"cd":5,"next_atk":tick+2,"over_wall":False})
+            if b.get("double_blast"):
+                add_zone(state,t_unit["pos"],1.8,b["side"],"delayed_blast",tick+3,round(b["damage"]),b.get("owner"))
             if b.get("spawn_zone"):
                 zk,zr,zdur,zdps=b["spawn_zone"]
                 add_zone(state,land_pos,zr,b["side"],zk,tick+zdur,zdps,b.get("owner"))

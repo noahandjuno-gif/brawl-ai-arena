@@ -2328,34 +2328,39 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
     # --- Buster: wide fan beam (close-range scaled, pulls with Slo-Mo Replay) ---
     if hero == "buster":
         pull = u.pop("buster_pull", False)
+        hg = []
         for pi in range(3):
             ang = base_ang + (pi - 1) * 0.22
-            mk_b(damage * 0.45, vec=[math.cos(ang), math.sin(ang)], pierce=True, cg=10,
-                 extra={"gadget_pull": pull})
+            mk_b(damage, vec=[math.cos(ang), math.sin(ang)], pierce=True, cg=14,
+                 extra={"gadget_pull": pull, "hit_group": hg})
         return True
 
     # --- Poco: wide piercing soundwave (heals allies 800 with Da Capo!) ---
     if hero == "poco":
+        hg = []
         for pi in range(3):
             ang = base_ang + (pi - 1) * 0.22
-            mk_b(damage * 0.55, vec=[math.cos(ang), math.sin(ang)], pierce=True, cg=10,
-                 extra={"heal_ally": 800 if sidx == 0 else 0})
+            mk_b(damage, vec=[math.cos(ang), math.sin(ang)], pierce=True, cg=16,
+                 extra={"heal_ally": 800 if sidx == 0 else 0, "hit_group": hg})
         return True
 
     # --- Sandy: wide piercing gravel cone ---
     if hero == "sy":
         slp = u.pop("sandy_sleep_shot", False)
+        hg = []
         for pi in range(3):
             ang = base_ang + (pi - 1) * 0.20
-            mk_b(damage * 0.55, vec=[math.cos(ang), math.sin(ang)], pierce=True, cg=10,
-                 extra={"gadget_stun": 5 if slp else 0})
+            mk_b(damage, vec=[math.cos(ang), math.sin(ang)], pierce=True, cg=16,
+                 extra={"gadget_stun": 5 if slp else 0, "hit_group": hg})
         return True
 
     # --- Frank: wide frontal hammer cone ---
     if hero == "frank":
+        hg = []
         for pi in range(3):
             ang = base_ang + (pi - 1) * 0.22
-            mk_b(damage * 0.60, vec=[math.cos(ang), math.sin(ang)], pierce=True, cg=12)
+            mk_b(damage, vec=[math.cos(ang), math.sin(ang)], pierce=True, cg=20,
+                 extra={"hit_group": hg})
         return True
 
     # --- Carl / Charlie: boomerang return (ammo returns on catch; wall hit returns early!) ---
@@ -2555,9 +2560,11 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
     if hero == "bibi":
         kb = 2.0 if u.pop("homerun_ready", False) else 0.0
         u["homerun_ticks"] = 0
+        hg = []
         for pi in range(3):
             ang = base_ang + (pi - 1) * 0.30
-            mk_b(damage * 0.65, vec=[math.cos(ang), math.sin(ang)], pierce=True, kb=kb, cg=14)
+            mk_b(damage, vec=[math.cos(ang), math.sin(ang)], pierce=True, kb=kb, cg=20,
+                 extra={"hit_group": hg})
         return True
 
     # --- Kenji: alternating Dash & Slash (with 35% lifesteal) ---
@@ -2766,10 +2773,15 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
         mk_b(damage, cg=22, extra={"partner_heal": ("ruby", 800), "en_passant": (sidx == 1)})
         return True
     if hero == "ruby":
-        for off in (-0.14, 0.14):
-            ang = base_ang + off
-            mk_b(damage * 0.55, vec=[math.cos(ang), math.sin(ang)], cg=11,
-                 extra={"partner_heal": ("rey", 400), "ruby_pair": tick, "ruby_sp1": (sidx == 1)})
+        # Authentic crossing cards converging toward aim point (never diverging past center!)
+        perp_x, perp_y = -direction[1], direction[0]
+        tgt_pt = sim.advance(u["pos"], aim, min(reach, max(2.0, d)))
+        for sgn in (-1.0, 1.0):
+            start_pt = [u["pos"][0] + perp_x * 0.35 * sgn, u["pos"][1] + perp_y * 0.35 * sgn]
+            cd = max(0.05, sim.distance(start_pt, tgt_pt))
+            cvec = [(tgt_pt[0] - start_pt[0]) / cd, (tgt_pt[1] - start_pt[1]) / cd]
+            mk_b(damage * 0.50, vec=cvec, cg=11,
+                 extra={"pos": start_pt, "origin": start_pt[:], "partner_heal": ("rey", 400), "ruby_pair": tick, "ruby_sp1": (sidx == 1)})
         return True
 
     # --- Byron: projectile hits ally for HoT heal & enemy for DoT; Booster Shots 3 darts; Injection pierce ---
@@ -2936,12 +2948,12 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
              extra={"willow_love": (sidx == 0)})
         return True
 
-    # --- Barley: Medical Use (+540), Extra Noxious (+200 dps) ---
+    # --- Barley: Medical Use (+540), Extra Noxious (+200/tick), authentic 2-tick puddle (1600/1800 x 2) ---
     if hero == "barley":
         if sidx == 0:
             apply_heal(sim, u, u, 540, tick)
-        dps = 1100 + (200 if sidx == 1 else 0)
-        mk_b(damage, left=min(reach, d), over_wall=True, aoe_r=1.6, spawn_zone=("damage", 1.6, 10, dps), cg=20)
+        per_tick = round((1600 + (200 if sidx == 1 else 0)) * scale)
+        mk_b(per_tick, left=min(reach, d), over_wall=True, aoe_r=1.6, spawn_zone=("damage", 1.6, 6, per_tick), cg=20)
         return True
 
     # --- Nori: slash/hook gaining fish on hit ---
