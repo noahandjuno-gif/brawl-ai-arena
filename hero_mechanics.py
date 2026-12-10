@@ -2184,14 +2184,14 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
             mk_b(960 * scale, vec=[math.cos(ang), math.sin(ang)], start_tick=tick + (pi // 2), cg=7)
         return True
 
-    # --- Griff: 3 waves x 3 coins (4 waves with Keep the Change) ---
+    # --- Griff: authentic 3 waves x 3 coins = 9 coins (560 each = 5040 max; Keep the Change speeds up volley) ---
     if hero == "griff":
-        rows = 4 if sidx == 0 else 3
-        spread = 0.38 if sidx == 0 else 0.30
-        for r_i in range(rows):
+        spread = 0.30
+        for r_i in range(3):
+            st = tick if (sidx == 0 and r_i < 2) else tick + (r_i // 2)
             for c_i in range(3):
                 ang = base_ang + (c_i - 1) * (spread / 2.0)
-                mk_b(560 * scale, vec=[math.cos(ang), math.sin(ang)], start_tick=tick + (r_i // 2), cg=4)
+                mk_b(560 * scale, vec=[math.cos(ang), math.sin(ang)], start_tick=st, cg=4)
         return True
 
     # --- Rico: 5 bouncing bullets (Super Bouncy +240 after first bounce) ---

@@ -2618,7 +2618,12 @@ def combat_tick(state,actions):
                 if b.get("hero")=="piper": dmg=min(dmg,3400*(1+hero_hc(b["hero"])["damage"]/100 if b.get("hyper") else 1.0))
                 elif b.get("hero")=="draco": dmg=min(dmg,2800*(1+hero_hc(b["hero"])["damage"]/100 if b.get("hyper") else 1.0))
             elif "close_range_scale" in bmechs:
-                dmg*=max(.68,min(1.45,1.45-.77*(traveled/reach)))
+                if b.get("hero")=="leon":
+                    dmg*=max(.40,min(1.0,1.0-.60*(traveled/reach)))
+                elif b.get("hero") in ("shelly","bull","griff","darryl","pam"):
+                    pass  # multi-pellet spread already scales naturally by distance
+                else:
+                    dmg*=max(.68,min(1.45,1.45-.77*(traveled/reach)))
             if b.get("pinpoint") and traveled>=reach*0.75:
                 dmg*=1.20
             if b.get("finish_them"):
