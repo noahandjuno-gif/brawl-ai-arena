@@ -284,6 +284,16 @@ def spawn(uid, state=None):
     return [2.5 if uid[0]=="A" else WIDTH-2.5, 5.5+5.0*int(uid[1])]
 
 
+def respawn_pos(uid, state=None):
+    """Authentic Brawl Ball mid-match respawn inside own goal; kickoff & goal-reset use spawn()."""
+    if state is not None and state.get("mode") == "brawlBall":
+        idx = int(uid[1]) % 3
+        x = 1.5 if uid[0] == "A" else WIDTH - 1.5
+        y = 9.0 + 1.5 * idx  # 9.0, 10.5, 12.0 inside the 7-tile goal box (y=7..14)
+        return [round(x, 2), round(y, 2)]
+    return spawn(uid, state)
+
+
 def roster_stats(hero):
     profile=ROSTER[hero]
     stats=profile["stats"]
@@ -1709,7 +1719,7 @@ def combat_tick(state,actions):
             u.pop("meg_form", None)
             u.pop("bonnie_form", None)
             u.pop("melodie_dashes", None)
-            u.update(pos=spawn(uid,state),vel=[0.0,0.0],revive=None,
+            u.update(pos=respawn_pos(uid,state),vel=[0.0,0.0],revive=None,
                      gear_shield=900 if "shield" in u.get("gears",()) else 0,band_aid_cd=0,
                      shield_until=0,slow_until=0,stun_until=0,mute_until=0,speed_until=0,
                      poison_ticks=0,poison_dmg=0,reveal_until=0,stealth_until=0,
