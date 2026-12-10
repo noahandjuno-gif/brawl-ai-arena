@@ -2614,16 +2614,21 @@ def combat_tick(state,actions):
             reach=max(1.0,b.get("reach",6.0))
             traveled=distance(b.get("origin",a),t_unit["pos"])
             if "long_range_scale" in bmechs:
-                dmg*=max(.50,min(1.47,.50+.97*(traveled/reach)))
-                if b.get("hero")=="piper": dmg=min(dmg,3400*(1+hero_hc(b["hero"])["damage"]/100 if b.get("hyper") else 1.0))
-                elif b.get("hero")=="draco": dmg=min(dmg,2800*(1+hero_hc(b["hero"])["damage"]/100 if b.get("hyper") else 1.0))
+                if b.get("hero")=="piper":
+                    dmg*=max(.28,min(1.38,.28+1.10*(traveled/reach)))
+                    dmg=min(dmg,3400*(1+hero_hc(b["hero"])["damage"]/100 if b.get("hyper") else 1.0))
+                elif b.get("hero")=="draco":
+                    dmg*=max(.50,min(1.47,.50+.97*(traveled/reach)))
+                    dmg=min(dmg,2800*(1+hero_hc(b["hero"])["damage"]/100 if b.get("hyper") else 1.0))
+                else:
+                    dmg*=max(.50,min(1.47,.50+.97*(traveled/reach)))
             elif "close_range_scale" in bmechs:
                 if b.get("hero")=="leon":
-                    dmg*=max(.40,min(1.0,1.0-.60*(traveled/reach)))
-                elif b.get("hero") in ("shelly","bull","griff","darryl","pam"):
-                    pass  # multi-pellet spread already scales naturally by distance
-                else:
-                    dmg*=max(.68,min(1.45,1.45-.77*(traveled/reach)))
+                    dmg*=max(.34,min(1.0,1.0-.66*(traveled/reach)))
+                elif b.get("hero")=="buster":
+                    dmg*=max(.67,min(1.33,1.33-.66*(traveled/reach)))
+                # All other close_range_scale tagged heroes (bull, shelly, griff, nani, chuck, elprimo, bonnie, kaze)
+                # have constant per-projectile damage (multi-pellet spread already scales naturally by distance).
             if b.get("pinpoint") and traveled>=reach*0.75:
                 dmg*=1.20
             if b.get("finish_them"):
