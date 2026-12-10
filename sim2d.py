@@ -3044,8 +3044,6 @@ def combat_tick(state,actions):
                 state["zones"][-1]["cg"]=b.get("charge_gain",14) if not b.get("is_super") else 0
             if b.get("spawn_porter"):
                 state.setdefault("summons",[]).append({"kind":"porter","side":b["side"],"owner":b.get("owner"),"pos":hm.clamp_pos(_SIM,land_pos),"hp":2400,"max_hp":2400,"speed":2.3,"range":4.5,"dmg":600,"cd":5,"next_atk":tick+2,"over_wall":False})
-            if b.get("double_blast"):
-                add_zone(state,t_unit["pos"],1.8,b["side"],"delayed_blast",tick+3,round(b["damage"]),b.get("owner"))
             if b.get("spawn_zone"):
                 zk,zr,zdur,zdps=b["spawn_zone"]
                 add_zone(state,land_pos,zr,b["side"],zk,tick+zdur,zdps,b.get("owner"))
