@@ -61,6 +61,9 @@ def equip_features(mode,h,cfg,context=()):
     if "buffie" in cfg:
         yield "buff/"+cfg["buffie"],.38
         yield "buff/"+h+"/"+cfg["buffie"],.38
+        yield "buffm/"+mode+"/"+h+"/"+cfg["buffie"],1.0
+        for tag in context:
+            yield "buffctx/"+tag+"/"+h+"/"+cfg["buffie"],1.0
 
 def strength(features,coef):
     return sum(v*coef.get(k,0.) for k,v in features)
@@ -171,14 +174,40 @@ def select_loadout(obs,coef,adjustment=None):
     return out
 
 
+def matchup_features(mid,hero,allies,rivals):
+    yield from individual(mid,hero)
+    for ally in allies:
+        yield synergy(hero,ally),.42
+        yield "ally_role/"+hero+"/"+ROLE[ally],.23
+    for rival in rivals:
+        key,sign=duel(hero,rival)
+        yield key,.40*sign
+        yield "enemy_role/"+hero+"/"+ROLE[rival],.26
+        if STAT[rival][2]>=9:
+            yield "long_rival/"+hero,.23
+        if STAT[rival][0]>=10000:
+            yield "heavy_rival/"+hero,.23
+
 def rank_position(mid,ours,enemy,available,action,first,model):
     coef=model["coef"]
     bias=model.get("map_bias",{}).get(mid,{})
-    if action=="ban":
-        rows=draft_rows(mid,enemy,ours,available,coef,bias)
-        return rows[1:]+rows[:1] if first and len(rows)>1 else rows
-    rows=draft_rows(mid,ours,enemy,available,coef,bias)
     mode=e.MAPS[mid]["mode"]
+    delta=model.get("draft_delta",{})
+    scale=model.get("draft_scale",{}).get(mode,0.)
+    def ranked(allies,rivals):
+        base=draft_rows(mid,allies,rivals,available,coef,bias)
+        if not scale or not delta:
+            return base
+        adjusted=[]
+        for value,h,reason in base:
+            change=scale*strength(matchup_features(mid,h,allies,rivals),delta)
+            detail=[f"同阵容替换一人对照 {change:+.2f}"] if abs(change)>.06 else []
+            adjusted.append((value+change,h,reason+detail))
+        return sorted(adjusted,reverse=True)
+    if action=="ban":
+        rows=ranked(enemy,ours)
+        return rows[1:]+rows[:1] if first and len(rows)>1 else rows
+    rows=ranked(ours,enemy)
     power=model.get("search",{}).get(mode,0.)
     if not power or len(ours)>=3 or len(enemy)>=3:
         return rows
@@ -188,7 +217,7 @@ def rank_position(mid,ours,enemy,available,action,first,model):
     future=order[i+1:i+3]
     if not future:
         return rows
-    opp=draft_rows(mid,enemy,ours,available,coef,bias)
+    opp=ranked(enemy,ours)
     shortlist=list(dict.fromkeys([h for _,h,_ in rows[:8]]+[h for _,h,_ in opp[:8]]))
     base_self={h:s for s,h,_ in rows if h in shortlist}
     base_opp={h:s for s,h,_ in opp if h in shortlist}
@@ -229,9 +258,13 @@ def rank_position(mid,ours,enemy,available,action,first,model):
 
 
 def mode_model(model,mode):
-    coef=model.get("mode_coefs",{}).get(mode)
+    key=model.get("coef_aliases",{}).get(mode,mode)
+    coef=model.get("mode_coefs",{}).get(key)
     return model if coef is None else model|{"coef":coef}
 
 
 def gear_adjustment(model,mode):
+    overrides=model.get("mode_equip_delta",{})
+    if mode in overrides:
+        return overrides[mode]
     return model.get("equip_delta",{}) if mode in model.get("equip_modes",()) else {}

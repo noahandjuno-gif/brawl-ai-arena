@@ -189,11 +189,16 @@ class Field:
             if intersects(p,q,soft):
                 if not charged:
                     return False
-                # Super kick destroys soft rectangles whose centres/edges intersect the blast.
-                center=step(p,q,min(4.5,d))
-                kept=[r for r in self.shape[0] if not (r[0]-1.25<=center[0]<=r[0]+r[2]+1.25 and r[1]-1.25<=center[1]<=r[1]+r[3]+1.25)]
-                if intersects(p,q,boxes(kept,.28)):
-                    return False
+                # Drag clears the wall-breaking flag once ball speed drops below 3.
+                # Only soft walls actually reached before that transition can be removed.
+                speed, travel = 16., 0.
+                while speed >= 3.:
+                    travel += speed * e.DT
+                    speed *= .84
+                for rect in self.shape[0]:
+                    hit = e.box_t(p, q, rect, .28)
+                    if hit is not None and hit * d > travel:
+                        return False
             return True
         def margin(q,blockers):
             dx,dy=unit(p,q)
@@ -459,18 +464,30 @@ def combat_order(ar,uid,u,memory):
             aim=obj if not target else rival["pos"]
         if hero=="sirius":
             # Recasting replaces all living shadows. Preserve a healthy pack already in range.
-            ready=max(1,min(3,u.get("sirius_shadows",1)))
+            ready=min(3,u.get("sirius_shadows",0))
             effective=sum(sm["hp"]>.38*sm.get("max_hp",sm["hp"]) and
                           dist(sm["pos"],aim)<sm.get("range",5)+2 for sm in pets)
-            sup=not pets or ready>effective and (closest<11 or siege or role=="zone")
+            sup=ready>0 and (not pets or ready>effective and (closest<11 or siege or role=="zone"))
         elif hero in ("nita","jessie","penny","lola","juju") and pets and sup:
             pet=pets[0]
             if pet["hp"]>.65*pet.get("max_hp",pet["hp"]) and dist(pet["pos"],aim)<pet["range"]*.85:
                 sup=False
-    if charged and (hero in ("pam","8bit","sandy","max","surge","rosa","buster","jaeyong") or stype in ("heal","shield")):
+    if charged and (hero in ("pam","8bit","sy","max","surge","rosa","buster","jaeyong") or stype in ("heal","shield")):
         sup=hp<.76 or closest<reach+1.8 or siege or (hero in ("pam","8bit","surge") and dist(p,CENTER)<10)
         if hero in ("pam","8bit") and sup:
             aim=p
+    if charged and hero=="sy" and sup:
+        # A sandstorm follows the fight for its full duration. Cover teammates
+        # and the objective when possible, including while retreating with gems.
+        options=[p,obj]+[v["pos"] for v in ar.ours.values()]
+        landings=[e.advance(p,q,min(reach,dist(p,q))) if dist(p,q)>.05 else p for q in options]
+        def storm_value(q):
+            allies=sum((1.25 if health(v)<.65 else 1.) for v in ar.ours.values() if dist(v["pos"],q)<4.2)
+            overlap=any(z["side"]==ar.side and z["kind"]=="stealth" and dist(q,z["pos"])<3.2
+                        for z in ar.f["zones"])
+            return allies+.8*(dist(q,obj)<4.2)-2.2*overlap
+        aim=max(landings,key=storm_value)
+        sup=storm_value(aim)>=1.6
     if charged and hero in JUMP:
         retreat_jump=(hero=="piper" and closest<4.8) or recover and closest<6
         if retreat_jump:
@@ -539,7 +556,8 @@ def combat_order(ar,uid,u,memory):
     if hero=="sirius" and u["gadget_idx"]==1:
         gadget=bool(pets and closest<6 and all(dist(sm["pos"],p)>5 or sm["hp"]<sm["max_hp"]*.55 for sm in pets))
     if hero=="kit" and u.get("kit_attached"):
-        gadget=False
+        host=ar.ours.get(u["kit_attached"]["host"])
+        gadget=u["gadget_idx"]==1 and (hp<.71 or host is not None and health(host)<.71)
     if hero in e.CHARGE_HEROES and u.get("pending_shot"):
         ps=u["pending_shot"]
         frac=(tick+1-ps.get("start_tick",tick))/max(1,ps.get("full_wt",1))
@@ -548,7 +566,11 @@ def combat_order(ar,uid,u,memory):
     if role=="carry":
         aim,kick=ar.kick(uid,u,nav)
         fire=kick and (u["ammo"]>0 or u["super"]>=100)
-        sup,gadget,hyper=False,False,hyper and not fire
+        needs_power = (not u["ammo"] or dist(p,aim)>14.3
+                       or intersects(p,aim,boxes(ar.shape[0],.28))
+                       or tick+1<u.get("next_fire",0))
+        sup=bool(fire and u["super"]>=100 and needs_power)
+        gadget,hyper=False,hyper and not fire
     if u.get("controlled_by"):
         friends=[a["pos"] for k,a in ar.ours.items() if k!=uid]
         if friends:
