@@ -2011,6 +2011,16 @@ def combat_tick(state,actions):
                                 hits[eid]=hits.get(eid,0)+round(zdps*(1.35 if on_edge else 0.90))
                                 if z.get("slow_edge") and on_edge:
                                     enemy["slow_until"]=max(enemy.get("slow_until",0),tick+10)
+                    for sm in state.get("summons",[]):
+                        if sm["side"]!=zside and sm["hp"]>0:
+                            sd=min(_pt_seg_d(sm["pos"],p0,p1),_pt_seg_d(sm["pos"],p1,p2),_pt_seg_d(sm["pos"],p2,p0))
+                            if _in_tri(sm["pos"]) or sd<=1.0:
+                                sm["hp"]=max(0,sm["hp"]-round(zdps*(1.35 if sd<=0.95 else 0.90)))
+                    if state["mode"]=="heist":
+                        esafe=state["heist_state"]["safes"][other(zside)]
+                        sd=min(_pt_seg_d(esafe["pos"],p0,p1),_pt_seg_d(esafe["pos"],p1,p2),_pt_seg_d(esafe["pos"],p2,p0))
+                        if _in_tri(esafe["pos"]) or sd<=1.4:
+                            damage_safe(state,other(zside),round(zdps*(1.35 if sd<=1.1 else 0.90)),tick)
             else:
                 next_zones.append(z)
             continue

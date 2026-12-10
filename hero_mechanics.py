@@ -4253,10 +4253,12 @@ def execute_super(sim, state, uid, u, aim, alive, hits, bullets, tick):
                     hits[eid] = hits.get(eid, 0) + dm
                     if sidx == 0:
                         apply_heal(sim, u, u, round(dm * 0.50), tick)
+            _hit_non_heroes(sim, state, side, u["pos"], r, 1400, tick)
         if is_hc:
             for eid, e in alive.items():
                 if eid[0] != side and sim.distance(u["pos"], e["pos"]) <= 3.5:
                     hits[eid] = hits.get(eid, 0) + 2100
+            _hit_non_heroes(sim, state, side, u["pos"], 3.5, 2100, tick)
         return True
 
     # --- Nori: dive & emerge consuming fish to scale radius & damage (+Big Haul +3 fish; HC pulls) ---
