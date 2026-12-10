@@ -2502,10 +2502,10 @@ def execute_attack(sim, state, uid, u, aim, alive, bullets, tick, hits, full_amm
         mk_b(damage, left=min(reach, d), over_wall=True, aoe_r=2.3 if og else 1.6, bounces=1, cg=20)
         return True
 
-    # --- Belle: electro-bolt bouncing between nearby enemies ---
+    # --- Belle: electro-bolt ping-pong bouncing up to 3 times (50% dmg, 3.33 tiles, 0.4s delay) ---
     if hero == "belle":
         wb = 2 if u.pop("belle_bounce", False) else 0
-        mk_b(damage, bounces=wb, cg=20, extra={"chain_left": 2, "belle_sp0": (sidx == 0)})
+        mk_b(damage, bounces=wb, cg=20, extra={"belle_bounces": 3, "belle_bounce_dmg": round(damage * 0.50), "belle_sp0": (sidx == 0)})
         return True
 
     # --- Nani: 3 converging light orbs ---

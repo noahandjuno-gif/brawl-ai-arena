@@ -2447,8 +2447,9 @@ def combat_tick(state,actions):
         if st_tick>tick:
             owner_u=alive.get(b.get("owner"))
             if owner_u:
-                b["pos"]=owner_u["pos"][:]
-                b["origin"]=owner_u["pos"][:]
+                if not b.get("keep_pos"):
+                    b["pos"]=owner_u["pos"][:]
+                    b["origin"]=owner_u["pos"][:]
                 remaining.append(b)
             continue
         if b.get("accel",0)>0:
@@ -2615,8 +2616,9 @@ def combat_tick(state,actions):
             traveled=distance(b.get("origin",a),t_unit["pos"])
             if "long_range_scale" in bmechs:
                 if b.get("hero")=="piper":
-                    dmg*=max(.28,min(1.38,.28+1.10*(traveled/reach)))
-                    dmg=min(dmg,3400*(1+hero_hc(b["hero"])["damage"]/100 if b.get("hyper") else 1.0))
+                    base_cap = 3600 * (b["damage"] / max(1, roster_stats("piper")[3]))
+                    dmg*=max(.28,min(1.385,.28+1.105*(traveled/reach)))
+                    dmg=min(dmg, round(base_cap))
                 elif b.get("hero")=="draco":
                     dmg*=max(.50,min(1.47,.50+.97*(traveled/reach)))
                     dmg=min(dmg,2800*(1+hero_hc(b["hero"])["damage"]/100 if b.get("hyper") else 1.0))
@@ -2853,7 +2855,20 @@ def combat_tick(state,actions):
                     t_unit["freeze"]=0
                     t_unit["stun_until"]=max(t_unit.get("stun_until",0),tick+7)
                     t_unit["pending_shot"]=None
-            # Chain bounce (Jessie / Belle / Shocky)
+            # Chain bounce (Belle authentic 3-bounce 50% ping-pong lightning vs Jessie/Shocky 75% unique-target chain)
+            if b.get("belle_bounces",0)>0:
+                nxt_e=[(distance(t_unit["pos"],oe["pos"]),oid,oe) for oid,oe in alive.items()
+                       if oid[0]!=b["side"] and oid!=target and in_realm(oe,tick)==b_realm and distance(t_unit["pos"],oe["pos"])<=3.33]
+                if nxt_e:
+                    _,nid,ne=min(nxt_e)
+                    nd=max(.03,distance(t_unit["pos"],ne["pos"]))
+                    nvec=[(ne["pos"][i]-t_unit["pos"][i])/nd for i in range(2)]
+                    bdmg=b.get("belle_bounce_dmg", round(b["damage"]*0.50))
+                    remaining.append({"pos":t_unit["pos"][:],"origin":t_unit["pos"][:],"vec":nvec,"left":3.6,"reach":3.6,
+                                      "speed":14.0,"damage":bdmg,"side":b["side"],"owner":b.get("owner"),
+                                      "hero":"belle","over_wall":True,"pierce":False,"bounces":0,"hit":[target],
+                                      "is_super":False,"hyper":b.get("hyper",False),"start_tick":tick+2,"keep_pos":True,
+                                      "belle_bounces":b["belle_bounces"]-1,"belle_bounce_dmg":bdmg,"charge_gain":10})
             if b.get("chain_left",0)>0:
                 seen_hit=set(b.get("hit",()))|{target}
                 nxt_e=[(distance(t_unit["pos"],oe["pos"]),oid,oe) for oid,oe in alive.items()
