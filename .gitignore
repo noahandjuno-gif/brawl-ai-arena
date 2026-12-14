@@ -12,8 +12,13 @@ __pycache__/
 试玩回放_*.json
 builtin_team/*
 !builtin_team/team.py
+!builtin_team/weights.json.gz
+!builtin_team/xiaolong_r1472_08549228/
+!builtin_team/xiaolong_r1472_08549228/**
 !builtin_team/coach.py
 !builtin_team/tactics.py
 !builtin_team/navigation.py
 !builtin_team/weights.json
 !builtin_team/summary.md
+**/__pycache__/
+*.pyc
