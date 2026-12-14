@@ -98,13 +98,18 @@ def act(obs):
                 dest = ground[0][:2] if ground else [e.WIDTH / 2, e.HEIGHT / 2]
             elif mode == "heist":
                 dest = field["safes"]["B" if side == "A" else "A"]["pos"]
+            elif mode == "brawlBall5V5":
+                ball = field["ball"]
+                dest = e.football_target(obs, side) if ball["carrier"] == uid else ball["pos"]
             elif mode == "brawlBall":
                 ball = field["ball"]
                 dest = ([e.WIDTH - 1.0, e.HEIGHT / 2] if side == "A" else [1.0, e.HEIGHT / 2]) if ball["carrier"] == uid else ball["pos"]
             elif mode == "hotZone" and obs["geometry"]["sites"]:
                 dest = list(obs["geometry"]["sites"][int(uid[1]) % len(obs["geometry"]["sites"])])
             else:
-                dest = [e.WIDTH / 2 + (-2.0 if side == "A" else 2.0), 5.0 + 5.5 * int(uid[1])]
+                seat = int(uid[1])
+                y = e.HEIGHT * (seat + .5) / 5 if obs.get("team_size") == 5 else 5.0 + 5.5 * seat
+                dest = [e.WIDTH / 2 + (-2.0 if side == "A" else 2.0), y]
         if enemies:
             tid, rival = min(enemies, key=lambda pair: e.distance(pos, pair[1]["pos"]))
             dist = e.distance(pos, rival["pos"])

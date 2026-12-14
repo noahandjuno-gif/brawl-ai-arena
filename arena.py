@@ -194,8 +194,50 @@ def play(args):
     show(e.finish_summary(state))
 
 
+def ranked_rules(args):
+    tier = None if args.elo is not None else (args.tier or "Bronze I")
+    show({"season": e.DATA["ranked"]["season"], "format": e.ranked_format(tier, elo=args.elo), "rotation": e.ranked_rotation()})
+
+
+def ranked_play(args):
+    tier = e.ranked_format(args.tier, elo=args.elo)["tier"]
+    playable = [row["playable_map"] for row in e.ranked_rotation() if row["playable_map"]]
+    if not playable:
+        raise ValueError("当前赛季和比赛图池没有可用交集。")
+    mid = args.map or random.Random(args.seed).choice(playable)
+    if mid not in playable:
+        raise ValueError("该地图不在当前可用的赛季排位图池。")
+    show(p.run_ranked(tier, mid, args.seed, {"A":p.load(args.a), "B":p.load(args.b)}, args.first))
+
+
+def engine_version():
+    return {"engine_build":e.ENGINE_BUILD} if hasattr(e,"ENGINE_BUILD") else {}
+
+
 def map_pool(mode):
+    if hasattr(e,"ranked_rotation"):
+        by_mode={}
+        for row in e.ranked_rotation():
+            key=row["playable_map"]
+            if key is not None:
+                by_mode.setdefault(e.MAPS[key]["mode"],[]).append(key)
+        if mode in (None,"all"):
+            # Interleave modes so short scheduled series also sample different objectives.
+            length=max(map(len,by_mode.values()),default=0)
+            return [maps[i] for i in range(length) for maps in by_mode.values() if i<len(maps)]
+        if mode in ("gemGrab","brawlBall","hotZone","heist","knockout","bounty"):
+            return by_mode.get(mode,[])
     return [key for key,value in e.MAPS.items() if mode in (None,"all") or value["mode"]==mode]
+
+
+def run_full_match(engine, play_match, map_id, seed, players, **settings):
+    if hasattr(engine, "ranked_format"):
+        settings["full_loadout"] = True
+    return play_match(map_id, seed, players, **settings)
+
+
+def run_tournament_game(map_id, seed, players, first=None):
+    return run_full_match(e, p.run_match, map_id, seed, players, first=first)
 
 
 def series(args):
@@ -213,9 +255,14 @@ def series(args):
         pair=i//2
         game_seed=e.seed_for(args.seed,"tournament",pair)
         map_id=schedule[(schedule_offset+pair)%len(schedule)]
-        state=p.run_match(map_id,game_seed,dict(zip(e.SIDES,(players[team[0]],players[team[1]]))))
+        state=run_tournament_game(map_id,game_seed,dict(zip(e.SIDES,(players[team[0]],players[team[1]]))))
         state["team_names"]={"A":labels[team[0]],"B":labels[team[1]]}
         outcome=e.finish_summary(state)
+        if "placement" in outcome:
+            a,b=(outcome["placement"][s] for s in e.SIDES)
+            result=None if a==b else "A" if a<b else "B"
+            outcome=dict(outcome,field_winner=outcome["winner"],winner=result,
+                         league_points={s:3 if s==result else 0 for s in e.SIDES})
         outcome["teams"]=dict(zip(e.SIDES,team))
         for side, name in zip(e.SIDES,team):
             result="draws" if outcome["winner"] is None else "wins" if side==outcome["winner"] else "losses"
@@ -223,7 +270,7 @@ def series(args):
             standings[name]["points"] += outcome["league_points"][side]
         results.append(outcome)
         write_json(directory/f"replay-{i+1:02}.json",state)
-    report={"teams":{"X":str(args.a),"Y":str(args.b)},"standings":standings,"matches":results}
+    report={**engine_version(),"teams":{"X":str(args.a),"Y":str(args.b)},"standings":standings,"matches":results}
     write_json(directory/"standings.json",report)
     show(report)
 
@@ -242,21 +289,31 @@ def pick_bo7_maps(seed, sets, mode, explicit_maps=None):
         keys=list(e.MAPS)
         offset=seed%len(keys)
         return [keys[(offset+i)%len(keys)] for i in range(sets)]
+    core_order=["gemGrab","brawlBall","hotZone","heist","knockout","bounty"]
     if mode and mode!="all":
+        if hasattr(e,"ranked_rotation") and mode not in core_order:
+            raise ValueError(f"模式 {mode} 不在赛季比赛图池中，可用 --maps 显式指定自定义地图。")
         pool=map_pool(mode)
+        if not pool:
+            raise ValueError(f"模式 {mode} 没有可用的比赛地图。")
         rng=random.Random(e.seed_for(seed,"bo7-pool",0))
         rng.shuffle(pool)
         return [pool[i%len(pool)] for i in range(sets)]
-    core_order=["gemGrab","brawlBall","hotZone","heist","knockout","bounty"]
+    rng=random.Random(e.seed_for(seed,"bo7-core",0))
+    pools={mode:map_pool(mode) for mode in core_order}
+    if any(not pool for pool in pools.values()):
+        raise ValueError("六模式比赛图池不完整。")
+    remaining={mode:[] for mode in core_order}
     chosen=[]
-    used=set()
-    for i in range(sets):
-        target_mode=core_order[i%len(core_order)]
-        ranked=[k for k,v in e.MAPS.items() if v.get("mode")==target_mode and v.get("ranked") and k not in used]
-        pool=ranked or [k for k,v in e.MAPS.items() if v.get("mode")==target_mode and k not in used] or list(e.MAPS)
-        pick=pool[e.seed_for(seed,"bo7-map",i)%len(pool)]
-        chosen.append(pick)
-        used.add(pick)
+    while len(chosen)<sets:
+        rng.shuffle(core_order)
+        for target in core_order:
+            if not remaining[target]:
+                remaining[target]=list(pools[target])
+                rng.shuffle(remaining[target])
+            chosen.append(remaining[target].pop())
+            if len(chosen)==sets:
+                break
     return chosen
 
 
@@ -264,16 +321,20 @@ def bo7(args):
     players={"X":p.load(args.a),"Y":p.load(args.b)}
     labels={"X":team_label(args.a,players["X"]),"Y":team_label(args.b,players["Y"])}
     directory=Path(args.out)
-    directory.mkdir(parents=True,exist_ok=False)
     sets_total=args.sets
     games_per_set=args.set_games
+    if sets_total%2==0 or games_per_set%2==0:
+        raise ValueError("BO 盘数和每盘局数都必须是奇数。")
     need_sets=sets_total//2+1
     need_games=games_per_set//2+1
     maps=pick_bo7_maps(args.seed,sets_total,getattr(args,"mode","all"),getattr(args,"maps",None))
+    directory.mkdir(parents=True,exist_ok=False)
     set_wins={"X":0,"Y":0}
     game_wins={"X":0,"Y":0}
     total_kills={"X":0,"Y":0}
     set_records=[]
+    drawn_replays=[]
+    loadout_warning_counts=dict.fromkeys(players,0)
     for s_idx,map_id in enumerate(maps):
         if max(set_wins.values())>=need_sets:
             break
@@ -293,16 +354,33 @@ def bo7(args):
             winner_team=None
             for retry in range(4):
                 game_seed=e.seed_for(args.seed,f"bo7-s{s_idx}-g{g_idx}",retry)
-                state=p.run_match(map_id,game_seed,{"A":players[order[0]],"B":players[order[1]]},first="A")
+                state=run_tournament_game(map_id,game_seed,{"A":players[order[0]],"B":players[order[1]]},first="A")
                 outcome=e.finish_summary(state)
-                if outcome["winner"] is not None:
-                    winner_team=order[0] if outcome["winner"]=="A" else order[1]
+                game_warnings={name:state.get("loadout_warnings",{}).get(side,[])
+                               for side,name in zip(e.SIDES,order)}
+                for name,warnings in game_warnings.items():
+                    loadout_warning_counts[name]+=len(warnings)
+                result_side=outcome["winner"]
+                if "placement" in outcome:
+                    # Only compare the two entrants in a head-to-head series.
+                    a,b=(outcome["placement"][team] for team in ("A","B"))
+                    result_side=None if a==b else "A" if a<b else "B"
+                if result_side in ("A","B"):
+                    winner_team=order[0] if result_side=="A" else order[1]
                     break
+                replay_name=f"set-{s_idx+1:02}-game-{g_idx:02}-draw-{retry+1}-{map_id}.json"
+                state["team_names"]={"A":labels[order[0]],"B":labels[order[1]]}
+                write_json(directory/replay_name,state)
+                drawn_replays.append({"set":s_idx+1,"game":g_idx,"seed":game_seed,"replay":replay_name,
+                                      "loadout_warnings":game_warnings})
             if winner_team is None:
-                # Final deterministic tiebreak on kills -> score -> A
-                ka,kb=outcome["kills"]["A"],outcome["kills"]["B"]
-                sa,sb=outcome["score"]["A"],outcome["score"]["B"]
-                winner_team=order[0] if (sa,ka)>=(sb,kb) else order[1]
+                pending={**engine_version(),"status":"undecided","reason":"four_consecutive_draws","winner":None,
+                         "seed":args.seed,"series_score":set_wins,"game_wins":game_wins,
+                         "sets":set_records,"current_set":{"set":s_idx+1,"map":map_id,"set_score":sw,"games":games},
+                         "draws":drawn_replays,"loadout_warning_counts":loadout_warning_counts}
+                write_json(directory/"bo7-result.json",pending)
+                show(pending)
+                return
             sw[winner_team]+=1
             game_wins[winner_team]+=1
             total_kills[order[0]]+=outcome["kills"]["A"]
@@ -312,7 +390,7 @@ def bo7(args):
             write_json(directory/replay_name,state)
             games.append({
                 "game":g_idx,"teams":{"A":order[0],"B":order[1]},
-                "winner":winner_team,"reason":outcome["reason"],
+                "winner":winner_team,"reason":outcome["reason"],"loadout_warnings":game_warnings,
                 "score":{order[0]:outcome["score"]["A"],order[1]:outcome["score"]["B"]},
                 "kills":{order[0]:outcome["kills"]["A"],order[1]:outcome["kills"]["B"]},
                 "replay":replay_name,
@@ -328,7 +406,7 @@ def bo7(args):
         })
     match_winner="X" if set_wins["X"]>set_wins["Y"] else "Y"
     report={
-        "format":f"BO{sets_total} (per-map BO{games_per_set})",
+        **engine_version(),"format":f"BO{sets_total} (per-map BO{games_per_set})",
         "seed":args.seed,
         "teams":{"X":str(args.a),"Y":str(args.b)},
         "winner":match_winner,
@@ -336,7 +414,7 @@ def bo7(args):
         "game_wins":game_wins,
         "total_kills":total_kills,
         "league_points":{"X":3 if match_winner=="X" else 0,"Y":3 if match_winner=="Y" else 0},
-        "sets":set_records,
+        "sets":set_records,"draws":drawn_replays,"status":"complete","loadout_warning_counts":loadout_warning_counts,
     }
     write_json(directory/"bo7-result.json",report)
     show(report)
@@ -369,26 +447,115 @@ def _resolve_hero_list(raw):
     return out
 
 
+def ranked_bp_stage(fmt, first, bans, ours, enemy):
+    steps=e.draft_steps({"ranked_format":fmt})
+    ban_count=sum(kind=="ban" for _,kind in steps)
+    if len(bans)>ban_count or len(ours)>3 or len(enemy)>3:
+        raise ValueError("禁用或选人数量超出该段位规则。")
+    for offset in (0,1):
+        side_bans=[hero for (actor,_),hero in zip(steps,bans) if actor==offset]
+        if len(set(side_bans))!=len(side_bans):
+            raise ValueError("同一方不能重复禁用同一英雄。")
+    if len(bans)<ban_count:
+        if ours or enemy:
+            raise ValueError("请先录入本轮全部禁用，再录入选人。")
+        return {"action":"ban","submitted":len(bans),"total":ban_count,"next_side":None}
+    ours_set,enemy_set=set(ours),set(enemy)
+    if (len(ours_set)!=len(ours) or len(enemy_set)!=len(enemy)
+            or set(bans)&(ours_set|enemy_set) or (fmt["ordered_picks"] and ours_set&enemy_set)):
+        raise ValueError("已选英雄重复，或选中了已禁用英雄。")
+    picks=len(ours)+len(enemy)
+    pick_steps=steps[ban_count:]
+    user_offset=0 if first=="ours" else 1
+    if fmt["ordered_picks"] and sum(offset==user_offset for offset,_ in pick_steps[:picks])!=len(ours):
+        raise ValueError("双方已选数量与该段位的先手顺序不符。")
+    next_side=None
+    if fmt["ordered_picks"] and picks<len(pick_steps):
+        next_side="ours" if pick_steps[picks][0]==user_offset else "enemy"
+    return {"action":"pick" if picks<len(pick_steps) else "complete",
+            "submitted":picks,"total":len(pick_steps),"next_side":next_side}
+
+
+def recommend_ranked_bp(profile, mid, fmt, first, stage, bans, ours, enemy, top_n):
+    first_side="A" if first=="ours" else "B"
+    ban_steps=e.draft_steps({"ranked_format":fmt})[:len(bans)]
+    draft=[{"side":e.other(first_side) if offset else first_side,"action":"ban","hero":hero}
+           for (offset,_),hero in zip(ban_steps,bans)]
+    picks={"A":ours,"B":enemy}
+    draft.extend({"side":side,"action":"pick","hero":hero}
+                 for side,heroes in picks.items() for hero in heroes)
+    state={"phase":"draft","first":first_side,"ranked_format":fmt,
+           "draft":draft,"bans":list(dict.fromkeys(bans)),"picks":picks}
+    action=stage["action"]
+    if action=="complete":
+        result={"map":mid,"map_name":e.MAPS[mid]["name"],"mode":e.MAPS[mid]["modeCn"],
+                "action":action,"recommendations":[],"recommendation_side":None}
+    else:
+        if action=="ban":
+            viewer,_=e.draft_actor(state)
+        else:
+            viewer="B" if stage["next_side"]=="enemy" or (not fmt["ordered_picks"] and len(ours)==3) else "A"
+        visible_bans,visible_picks,_=e.draft_view(state,viewer)
+        result=p.recommend_bp(profile,mid,bans=visible_bans,ours=visible_picks[viewer],
+                              enemy=visible_picks[e.other(viewer)],action=action,top_n=top_n)
+        available=set(e.available(state,viewer))
+        result["recommendations"]=[row for row in result["recommendations"] if row["hero"] in available]
+        result["recommendation_side"]="ours" if viewer=="A" else "enemy"
+    result.update(bans=bans,ours=ours,enemy=enemy,ranked_format=fmt,ranked_stage=stage,first=first)
+    return result
+
+
 def bp_cmd(args):
     if not hasattr(p,"recommend_bp"):
         raise ValueError("当前引擎不支持动态 bp。")
-    profile=p.load(args.policy)
+    fmt=e.ranked_format(args.tier) if getattr(args,"tier",None) else None
+    mid=args.map
+    if fmt:
+        pool=map_pool("all")
+        if not pool:
+            raise ValueError("当前赛季没有可用的排位地图。")
+        if mid is not None and mid not in pool:
+            raise ValueError("该地图不在当前可用的赛季排位图池。")
+        mid=mid or pool[0]
+    else:
+        mid=mid or getattr(e,"DEFAULT_MAP","hard-rock-mine")
     bans=_resolve_hero_list(args.bans)
     ours=_resolve_hero_list(args.ours)
     enemy=_resolve_hero_list(args.enemy)
+    stage=ranked_bp_stage(fmt,args.first,bans,ours,enemy) if fmt else None
+    profile=p.load(args.policy)
     if not args.interactive:
-        show(p.recommend_bp(profile,args.map,bans=bans,ours=ours,enemy=enemy,action=args.action,top_n=args.top))
+        action=args.action or (stage["action"] if stage else "pick")
+        if stage and action!=stage["action"]:
+            raise ValueError("指定的操作与该段位当前禁选阶段不符。")
+        if fmt:
+            result=recommend_ranked_bp(profile,mid,fmt,args.first,stage,bans,ours,enemy,args.top)
+        else:
+            result=p.recommend_bp(profile,mid,bans=bans,ours=ours,enemy=enemy,action=action,top_n=args.top)
+        show(result)
         return
-    print(f"=== 动态 BP 实时教练｜{e.MAPS[args.map]['name']} ({e.MAPS[args.map]['modeCn']}) ===")
+    print(f"=== 动态 BP 实时教练｜{e.MAPS[mid]['name']} ({e.MAPS[mid]['modeCn']}) ===")
     print("输入指令：ban <英雄> / our <英雄> / enemy <英雄> / undo / quit（支持中文名或英文 ID）")
     history=[]
+    groups={"ban":bans,"our":ours,"enemy":enemy}
     while True:
-        action="ban" if len(bans)<2 else "pick"
-        rec=p.recommend_bp(profile,args.map,bans=bans,ours=ours,enemy=enemy,action=action,top_n=args.top)
+        action=stage["action"] if stage else ("ban" if len(bans)<2 else "pick")
         print(f"\n当前已禁：{[e.ROSTER[h]['name'] for h in bans]} | 己方：{[e.ROSTER[h]['name'] for h in ours]} | 敌方：{[e.ROSTER[h]['name'] for h in enemy]}")
-        print(f"推荐下一步（{'禁用 Ban' if action=='ban' else '选人 Pick'}）：")
-        for i,row in enumerate(rec["recommendations"],1):
-            print(f"  {i}. {row['name']} ({row['hero']}, {row['role']})  分:{row['score']}  理由:{' / '.join(row['reasons'])}")
+        if stage:
+            turn={"ours":"，轮到己方","enemy":"，轮到对方"}.get(stage["next_side"],"")
+            print(f"{fmt['tier']} · 已提交 {stage['submitted']}/{stage['total']}{turn}")
+        if action=="complete":
+            print("双方阵容已确定。")
+        else:
+            if fmt:
+                rec=recommend_ranked_bp(profile,mid,fmt,args.first,stage,bans,ours,enemy,args.top)
+                recommended_team="己方" if rec["recommendation_side"]=="ours" else "对方"
+            else:
+                rec=p.recommend_bp(profile,mid,bans=bans,ours=ours,enemy=enemy,action=action,top_n=args.top)
+                recommended_team=""
+            print(f"推荐{recommended_team}下一步（{'禁用 Ban' if action=='ban' else '选人 Pick'}）：")
+            for i,row in enumerate(rec["recommendations"],1):
+                print(f"  {i}. {row['name']} ({row['hero']}, {row['role']})  分:{row['score']}  理由:{' / '.join(row['reasons'])}")
         try:
             line=input("BP> ").strip()
         except EOFError:
@@ -396,18 +563,24 @@ def bp_cmd(args):
         if not line or line in ("quit","exit","q"):
             break
         if line=="undo" and history:
-            kind,hid=history.pop()
-            (bans if kind=="ban" else ours if kind=="our" else enemy).remove(hid)
+            groups[history.pop()].pop()
+            if fmt:
+                stage=ranked_bp_stage(fmt,args.first,bans,ours,enemy)
             continue
         parts=line.split(None,1)
-        if len(parts)!=2 or parts[0] not in ("ban","our","enemy"):
+        if len(parts)!=2 or parts[0] not in groups:
             print("格式：ban 英雄 / our 英雄 / enemy 英雄 / undo / quit")
             continue
+        kind,raw=parts
         try:
-            hids=_resolve_hero_list(parts[1])
-            for hid in hids:
-                (bans if parts[0]=="ban" else ours if parts[0]=="our" else enemy).append(hid)
-                history.append((parts[0],hid))
+            hids=_resolve_hero_list(raw)
+            if fmt:
+                if action=="complete" or (kind=="ban")!=(action=="ban"):
+                    raise ValueError("该操作与当前禁选阶段不符。")
+                trial={key:values+(hids if key==kind else []) for key,values in groups.items()}
+                stage=ranked_bp_stage(fmt,args.first,trial["ban"],trial["our"],trial["enemy"])
+            groups[kind].extend(hids)
+            history.extend([kind]*len(hids))
         except ValueError as exc:
             print(exc)
 
@@ -422,19 +595,20 @@ def _init_worker(engine_name, policy_name):
     _WORKER_P = importlib.import_module(policy_name)
 
 
+def evaluate_match(engine, policy_backend, profile, seed, map_id, side, style):
+    opponent = policy_backend.baseline(style)
+    players = {side: profile, engine.other(side): opponent}
+    play_match = getattr(policy_backend, "run_match_fast", policy_backend.run_match)
+    state = run_full_match(engine, play_match, map_id, seed, players)
+    return engine.finish_summary(state)
+
+
 def _run_eval_task(task):
-    profile, seed, map_id, side, style = task
-    opponent = _WORKER_P.baseline(style)
-    play_fn = getattr(_WORKER_P, "run_match_fast", _WORKER_P.run_match)
-    state = play_fn(map_id, seed, {side: profile, _WORKER_E.other(side): opponent})
-    return _WORKER_E.finish_summary(state)
+    return evaluate_match(_WORKER_E, _WORKER_P, *task)
 
 
 def training_game(policy, seed, map_id, side, style):
-    opponent=p.baseline(style)
-    play_training=getattr(p,"run_match_fast",p.run_match)
-    state=play_training(map_id,seed,{side:policy,e.other(side):opponent})
-    return e.finish_summary(state)
+    return evaluate_match(e, p, policy, seed, map_id, side, style)
 
 
 def schedule(seed, label, pairs, offset=0, mode=None):
@@ -469,8 +643,10 @@ def bench(args):
         for seed, map_id, side, style in slots:
             result=training_game(profile,seed,map_id,side,style)
             records.append({"side":side,"opponent":style,**result})
+    if hasattr(e,"ENGINE_BUILD") and any(row.get("engine_build")!=e.ENGINE_BUILD for row in records):
+        raise ValueError("基准评估包含不同版本的引擎结果。")
     summary={
-        "games":len(records), "wins":sum(x["winner"]==x["side"] for x in records),
+        **engine_version(),"games":len(records), "wins":sum(x["winner"]==x["side"] for x in records),
         "draws":sum(x["winner"] is None for x in records),
         "league_points":sum(x["league_points"][x["side"]] for x in records),
         "results":records,
@@ -522,7 +698,14 @@ def train(args):
                 known[value]=cursor.lastrowid
             return known[value]
 
+        if hasattr(e,"ENGINE_BUILD"):
+            db.execute("CREATE TABLE engine_version (build TEXT PRIMARY KEY)")
+            db.execute("INSERT INTO engine_version VALUES (?)",(e.ENGINE_BUILD,))
+            db.commit()
+
         def save_outcome(stage, attempt, label, seed, map_id, side, style, profile, outcome):
+            if hasattr(e,"ENGINE_BUILD") and outcome.get("engine_build")!=e.ENGINE_BUILD:
+                raise ValueError("评估结果的引擎版本与本轮训练不同。")
             rival=e.other(side)
             policy_id=reference("policies","policy_json",encode(profile))
             draft_id=reference("drafts","bp_json",encode(outcome["draft"]))
@@ -590,7 +773,7 @@ def train(args):
         count=db.execute("SELECT count(*) FROM evaluations WHERE stage='train'").fetchone()[0]
     elapsed=round(time.monotonic()-start,2)
     report={
-        "protocol":getattr(e,"PROTOCOL",1),"seed":args.seed,"workers":workers,
+        **engine_version(),"protocol":getattr(e,"PROTOCOL",1),"seed":args.seed,"workers":workers,
         "seconds_requested":seconds_budget,"games_requested":target_games,
         "seconds_elapsed":elapsed,"training_games":count,
         "games_per_second":round(count/max(.01,elapsed),2),
@@ -738,6 +921,19 @@ def arguments():
                              default=e.DEFAULT_TOURNAMENT_MODE)
 
     command("rules",rules)
+    if hasattr(e, "ranked_format"):
+        ranked_info = command("ranked-rules", ranked_rules)
+        selection = ranked_info.add_mutually_exclusive_group()
+        selection.add_argument("--tier", choices=e.DATA["ranked"]["tiers"])
+        selection.add_argument("--elo", type=int)
+        ranked_match = command("ranked", ranked_play)
+        selection = ranked_match.add_mutually_exclusive_group(required=True)
+        selection.add_argument("--tier", choices=e.DATA["ranked"]["tiers"])
+        selection.add_argument("--elo", type=int)
+        players(ranked_match)
+        ranked_match.add_argument("--map", choices=[m["playable_map"] for m in e.ranked_rotation() if m["playable_map"]])
+        ranked_match.add_argument("--seed", type=int, default=17)
+        ranked_match.add_argument("--first", choices=e.SIDES)
     match=command("play",play)
     match_settings(match)
     players(match)
@@ -771,11 +967,15 @@ def arguments():
     if hasattr(p,"recommend_bp"):
         bp_parser=command("bp",bp_cmd)
         bp_parser.add_argument("--policy",default="builtin",help="策略 policy.json / team.py，默认使用内置战队（builtin）")
-        bp_parser.add_argument("--map",choices=e.MAPS,default=getattr(e,"DEFAULT_MAP","hard-rock-mine"))
-        bp_parser.add_argument("--bans",default="",help="已禁英雄（逗号分隔，支持中文名或英文 ID）")
+        bp_parser.add_argument("--map",choices=e.MAPS)
+        if hasattr(e,"ranked_format"):
+            bp_parser.add_argument("--tier",choices=e.DATA["ranked"]["tiers"])
+            bp_parser.add_argument("--first",choices=("ours","enemy"),default="ours",
+                                   help="排位先手方，适用于神话及以上的选人顺序")
+        bp_parser.add_argument("--bans",default="",help="已禁英雄（排位按先手、后手交替录入，保留双方重复禁用；逗号分隔）")
         bp_parser.add_argument("--ours",default="",help="己方已选英雄（逗号分隔）")
         bp_parser.add_argument("--enemy",default="",help="敌方已选英雄（逗号分隔）")
-        bp_parser.add_argument("--action",choices=("pick","ban"),default="pick")
+        bp_parser.add_argument("--action",choices=("pick","ban"))
         bp_parser.add_argument("--top",type=positive,default=5)
         bp_parser.add_argument("--interactive","-i",action="store_true",help="进入实时交互式动态 BP 教练模式")
 
